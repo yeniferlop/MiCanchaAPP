@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 export default function Login() {
@@ -10,6 +10,18 @@ export default function Login() {
   const [correoTelefono, setCorreoTelefono] = useState("");
   const [password, setPassword] = useState("");
   const [cargando, setCargando] = useState(false);
+
+  const [mensajeSesion, setMensajeSesion] = useState("");
+
+  useEffect(() => {
+    const parametros = new URLSearchParams(window.location.search);
+
+    if (parametros.get("sesion") === "expirada") {
+      setMensajeSesion(
+        "Tu sesión ha expirado. Por seguridad, inicia sesión nuevamente."
+      );
+    }
+  }, []);
 
   const login = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -77,11 +89,11 @@ export default function Login() {
     }
   };
 
- return (
-  <main
-    id="main-content"
-    tabIndex={-1}
-    className="min-h-screen w-full flex items-center justify-center bg-cover bg-center px-4"
+  return (
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="min-h-screen w-full flex items-center justify-center bg-cover bg-center px-4"
       style={{ backgroundImage: "url('/cancha.jpg')" }}
     >
       <form
@@ -98,6 +110,16 @@ export default function Login() {
         <h1 className="text-2xl font-bold text-center text-gray-900 mb-6">
           Iniciar Sesión
         </h1>
+
+        {mensajeSesion && (
+          <div
+            role="alert"
+            aria-live="assertive"
+            className="mb-4 rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm font-semibold text-amber-900"
+          >
+            {mensajeSesion}
+          </div>
+        )}
 
         <div className="mb-4">
           <label htmlFor="login-rol" className="block text-sm font-bold text-gray-900 mb-1">

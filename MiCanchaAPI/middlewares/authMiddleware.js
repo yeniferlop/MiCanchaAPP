@@ -21,7 +21,17 @@ module.exports = function (req, res, next) {
     };
 
     next();
-  } catch (err) {
-    return res.status(401).json({ mensaje: "Token inválido" });
+ } catch (err) {
+  if (err.name === "TokenExpiredError") {
+    return res.status(401).json({
+      codigo: "TOKEN_EXPIRADO",
+      mensaje: "Tu sesión ha expirado. Por seguridad, inicia sesión nuevamente."
+    });
   }
+
+  return res.status(401).json({
+    codigo: "TOKEN_INVALIDO",
+    mensaje: "Tu sesión no es válida. Inicia sesión nuevamente."
+  });
+}
 };
