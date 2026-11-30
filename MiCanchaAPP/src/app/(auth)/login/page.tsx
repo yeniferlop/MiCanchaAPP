@@ -77,9 +77,11 @@ export default function Login() {
     }
   };
 
-  return (
-    <main
-      className="min-h-screen w-full flex items-center justify-center bg-cover bg-center px-4"
+ return (
+  <main
+    id="main-content"
+    tabIndex={-1}
+    className="min-h-screen w-full flex items-center justify-center bg-cover bg-center px-4"
       style={{ backgroundImage: "url('/cancha.jpg')" }}
     >
       <form
