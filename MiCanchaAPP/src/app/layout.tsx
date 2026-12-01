@@ -1,4 +1,4 @@
-
+import SessionManager from "@/components/SessionManager";
 import './globals.css';
 
 import type { Metadata } from 'next';
@@ -31,6 +31,8 @@ export default function RootLayout({
         </a>
 
         {children}
+
+        <SessionManager />
 
         <Toaster />
         <AccessibilityButton />
