@@ -568,35 +568,35 @@ exports.reenviarVerificacion = async (req, res) => {
           </div>
         `,
       });
-   
-} catch (mailError) {
-  console.error(
-    "Error al reenviar verificacion:",
-    mailError.message || mailError
-  );
 
-  try {
-    await query(
-      `UPDATE usuario
+    } catch (mailError) {
+      console.error(
+        "Error al reenviar verificacion:",
+        mailError.message || mailError
+      );
+
+      try {
+        await query(
+          `UPDATE usuario
        SET token_verificacion = ?,
            token_verificacion_expira = ?
        WHERE id_usuario = ?
          AND email_verificado = 0
          AND token_verificacion = ?`,
-      [
-        usuarios[0].token_verificacion,
-        usuarios[0].token_verificacion_expira,
-        usuarios[0].id_usuario,
-        tokenHash,
-      ]
-    );
-  } catch (restauracionError) {
-    console.error(
-      "Error al restaurar token de verificacion:",
-      restauracionError.message || restauracionError
-    );
-  }
-}
+          [
+            usuarios[0].token_verificacion,
+            usuarios[0].token_verificacion_expira,
+            usuarios[0].id_usuario,
+            tokenHash,
+          ]
+        );
+      } catch (restauracionError) {
+        console.error(
+          "Error al restaurar token de verificacion:",
+          restauracionError.message || restauracionError
+        );
+      }
+    }
 
 
     return res.json({ mensaje });
@@ -612,3 +612,70 @@ exports.reenviarVerificacion = async (req, res) => {
   }
 };
 
+
+// RENOVAR SESIÓN
+exports.renovarSesion = async (req, res) => {
+  try {
+    const idUsuario = req.user?.id_usuario || req.user?.id;
+
+    if (!idUsuario) {
+      return res.status(401).json({
+        codigo: "TOKEN_INVALIDO",
+        mensaje: "No se pudo identificar la sesión."
+      });
+    }
+
+    const usuarios = await query(
+      `SELECT id_usuario, nombre, correo, telefono, rol,
+              activo, email_verificado
+       FROM usuario
+       WHERE id_usuario = ?
+       LIMIT 1`,
+      [idUsuario]
+    );
+
+    if (!usuarios.length || Number(usuarios[0].activo) === 0) {
+      return res.status(403).json({
+        codigo: "CUENTA_INACTIVA",
+        mensaje: "La cuenta no está activa."
+      });
+    }
+
+    const usuario = usuarios[0];
+    const rolNormalizado = String(usuario.rol || "")
+      .trim()
+      .toLowerCase();
+
+    if (
+      rolNormalizado !== "admin" &&
+      Number(usuario.email_verificado) !== 1
+    ) {
+      return res.status(403).json({
+        mensaje: "La cuenta requiere verificación de correo."
+      });
+    }
+
+    const nuevoToken = jwt.sign(
+      {
+        id: usuario.id_usuario,
+        id_usuario: usuario.id_usuario,
+        correo: usuario.correo,
+        rol: rolNormalizado
+      },
+      process.env.JWT_SECRET,
+      { expiresIn: "7d" }
+    );
+
+    return res.status(200).json({
+      mensaje: "Sesión extendida correctamente.",
+      token: nuevoToken
+    });
+
+  } catch (error) {
+    console.error("Error al renovar sesión:", error.message);
+
+    return res.status(500).json({
+      mensaje: "No fue posible renovar la sesión."
+    });
+  }
+};

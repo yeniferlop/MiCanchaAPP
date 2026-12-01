@@ -1,8 +1,7 @@
-
+import SessionManager from "@/components/SessionManager";
 import './globals.css';
 
 import type { Metadata } from 'next';
-import { SiteHeader } from '@/components/site-header';
 import { Toaster } from "@/components/ui/toaster";
 import { AccessibilityButton } from '@/components/AccessibilityButton';
 
@@ -27,7 +26,14 @@ export default function RootLayout({
         className="font-body antialiased min-h-screen flex flex-col"
         style={{ fontFamily: "'Inter', sans-serif" }}
       >
+        <a href="#main-content" className="skip-link">
+          Saltar al contenido principal
+        </a>
+
         {children}
+
+        <SessionManager />
+
         <Toaster />
         <AccessibilityButton />
       </body>

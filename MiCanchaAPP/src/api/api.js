@@ -31,4 +31,31 @@ API.interceptors.request.use((config) => {
   return config;
 });
 
+// Detectar sesiones vencidas o tokens inválidos.
+API.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (typeof window !== "undefined") {
+      const status = error.response?.status;
+      const codigo = error.response?.data?.codigo;
+
+      if (
+        status === 401 &&
+        (codigo === "TOKEN_EXPIRADO" ||
+          codigo === "TOKEN_INVALIDO")
+      ) {
+        localStorage.removeItem("token");
+        localStorage.removeItem("usuario");
+        localStorage.removeItem("user_email");
+
+        if (!window.location.pathname.startsWith("/login")) {
+          window.location.href = "/login?sesion=expirada";
+        }
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
+
 export default API;

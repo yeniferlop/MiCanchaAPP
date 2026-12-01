@@ -10,29 +10,37 @@ const app = express();
 // Direcciones autorizadas para acceder al backend
 
 
+// Direcciones autorizadas para acceder al backend
 const allowedOrigins = [
   "http://localhost:9002",
   "http://127.0.0.1:9002",
   process.env.FRONTEND_URL,
-
-  // Version anterior de pruebas
-  "https://mi-cancha-app-git-prueba-responsive-admin-yeniferlop4-3883.vercel.app",
-
-  // Nueva version Preview: lighthouse-preview
-  "https://mi-cancha-app-e207oaoeh-yeniferlop4-3883.vercel.app",
-  "https://mi-cancha-app-git-lighthouse-preview-yeniferlop4-3883.vercel.app"
-
 ].filter(Boolean).map((origin) => origin.replace(/\/+$/, ""));
 
-
+// Aceptar automáticamente los despliegues Preview
+// del proyecto MiCanchaAPP en Vercel.
+const vercelPreviewRegex =
+  /^https:\/\/mi-cancha(?:-app)?(?:-[a-z0-9-]+)?-yeniferlop4-3883\.vercel\.app$/;
 
 app.use(
   cors({
-    origin: allowedOrigins,
+    origin: (origin, callback) => {
+      if (
+        !origin ||
+        allowedOrigins.includes(origin) ||
+        vercelPreviewRegex.test(origin)
+      ) {
+        return callback(null, true);
+      }
+
+      return callback(new Error("Origen no autorizado por CORS"));
+    },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
+
+
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
