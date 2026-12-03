@@ -104,18 +104,10 @@ exports.cambiarPassword = (req, res) => {
     const usuario = result[0];
 
     try {
-      let passwordCorrecta = false;
-
-      if (
-        typeof usuario.password === "string" &&
-        (usuario.password.startsWith("$2a$") ||
-          usuario.password.startsWith("$2b$") ||
-          usuario.password.startsWith("$2y$"))
-      ) {
-        passwordCorrecta = await bcrypt.compare(actual, usuario.password);
-      } else {
-        passwordCorrecta = actual === usuario.password;
-      }
+      const passwordCorrecta = await bcrypt.compare(
+        actual,
+        usuario.password
+      );
 
       if (!passwordCorrecta) {
         return res.status(401).json({

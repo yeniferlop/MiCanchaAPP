@@ -1045,26 +1045,30 @@ export default function DashboardPage() {
       }
 
       try {
-        const res =
-          await fetch(
-            `${API_URL}/api/usuarios/${usuario.id_usuario}/password`,
-            {
-              method: "PUT",
-              headers: {
-                "Content-Type":
-                  "application/json",
-              },
-              body:
-                JSON.stringify(
-                  {
-                    actual:
-                      passwordForm.actual,
-                    nueva:
-                      passwordForm.nueva,
-                  }
-                ),
-            }
+
+        const token = localStorage.getItem("token");
+
+        if (!token) {
+          throw new Error(
+            "No existe una sesión activa. Inicia sesión nuevamente."
           );
+        }
+
+        const res = await fetch(
+          `${API_URL}/api/usuarios/${usuario.id_usuario}/password`,
+          {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              actual: passwordForm.actual,
+              nueva: passwordForm.nueva,
+            }),
+          }
+        );
+
 
         const data =
           await res.json();
