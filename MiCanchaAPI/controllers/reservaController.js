@@ -225,7 +225,7 @@ exports.crearReserva = async (req, res) => {
   const [horaFin, minutoFin] = horaFinFinal.split(":").map(Number);
   const minutosInicio = horaInicio * 60 + minutoInicio;
   const minutosFin = horaFin * 60 + minutoFin;
-    // Validar que la fecha y hora de la reserva no hayan pasado.
+  // Validar que la fecha y hora de la reserva no hayan pasado.
   // Se utiliza la zona horaria de Colombia.
   const ahoraColombia = obtenerFechaHoraColombia();
 
@@ -525,6 +525,97 @@ exports.obtenerMisReservas = (
     }
   );
 };
+
+
+// Consultar comprobante exclusivamente por su propietario.
+exports.verMiComprobante = (req, res) => {
+  const idReserva = Number(req.params.id_reserva);
+  const idUsuario = Number(req.user?.id_usuario);
+
+  if (
+    !Number.isSafeInteger(idReserva) ||
+    idReserva <= 0 ||
+    !Number.isSafeInteger(idUsuario) ||
+    idUsuario <= 0
+  ) {
+    return res.status(401).json({
+      mensaje: "No autorizado."
+    });
+  }
+
+  const sql = `
+    SELECT comprobante
+    FROM reserva
+    WHERE id_reserva = ?
+      AND id_usuario = ?
+    LIMIT 1
+  `;
+
+  db.query(sql, [idReserva, idUsuario], (error, resultados) => {
+    if (error) {
+      console.error("Error consultando comprobante:", error);
+      return res.status(500).json({
+        mensaje: "No fue posible consultar el comprobante."
+      });
+    }
+
+    if (!resultados.length || !resultados[0].comprobante) {
+      return res.status(404).json({
+        mensaje: "Comprobante no encontrado."
+      });
+    }
+
+    const path = require("path");
+
+    const filename = String(resultados[0].comprobante)
+      .replace(/\\/g, "/")
+      .split("/")
+      .pop();
+
+    if (
+      !filename ||
+      !/^[a-zA-Z0-9._-]+$/.test(filename) ||
+      filename.includes("..")
+    ) {
+      return res.status(400).json({
+        mensaje: "Nombre de archivo inválido."
+      });
+    }
+
+    const uploadsRoot = path.resolve(
+      process.env.UPLOADS_DIR ||
+      path.join(__dirname, "../uploads")
+    );
+
+    const carpeta = path.resolve(
+      uploadsRoot,
+      "comprobantes"
+    );
+
+    const archivo = path.resolve(carpeta, filename);
+
+    if (!archivo.startsWith(carpeta + path.sep)) {
+      return res.status(403).json({
+        mensaje: "Acceso denegado."
+      });
+    }
+
+    res.set({
+      "Cache-Control": "private, no-store, no-cache, must-revalidate",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Disposition": "inline"
+    });
+
+    return res.sendFile(archivo, (err) => {
+      if (err && !res.headersSent) {
+        return res.status(404).json({
+          mensaje: "El archivo no está disponible."
+        });
+      }
+    });
+  });
+};
+
 
 // ======================================================
 // ACTUALIZAR MÉTODO DE PAGO / SUBIR COMPROBANTE

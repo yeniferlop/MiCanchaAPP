@@ -1,5 +1,6 @@
 const db = require("../db");
 const bcrypt = require("bcrypt");
+const validarPassword = require("../middlewares/validarPassword");
 
 const SALT_ROUNDS = 10;
 
@@ -69,6 +70,14 @@ exports.cambiarPassword = (req, res) => {
   if (!actual || !nueva) {
     return res.status(400).json({
       mensaje: "Debes enviar contraseña actual y nueva"
+    });
+  }
+
+  const errorPassword = validarPassword(nueva);
+
+  if (errorPassword) {
+    return res.status(400).json({
+      mensaje: errorPassword,
     });
   }
 

@@ -1,7 +1,10 @@
 const db = require("../db");
 const reportPool = require("../dbPool");
 const bcrypt = require("bcryptjs");
+const validarPassword = require("../middlewares/validarPassword");
 const nodemailer = require("nodemailer");
+const fs = require("fs");
+const path = require("path");
 
 
 require("dotenv").config();
@@ -14,51 +17,24 @@ require("dotenv").config();
 
 async function query(sql, params = []) {
 
-
-
   if (db && typeof db.promise === "function") {
 
-
-
     const [rows] = await db.promise().query(sql, params);
-
-
-
     return rows;
-
-
-
   }
-
-
-
-
-
 
 
   return new Promise((resolve, reject) => {
 
-
-
     db.query(sql, params, (err, rows) => {
-
-
 
       if (err) return reject(err);
 
-
-
       resolve(rows);
-
-
 
     });
 
-
-
   });
-
-
 
 }
 
@@ -74,154 +50,64 @@ async function reportQuery(sql, params = []) {
 }
 
 
-
-
 function buildFileUrl(req, value) {
-
-
-
   if (!value) return null;
 
-
-
-
-
-
-
   const raw = String(value).trim();
-
-
-
-
-
-
-
   if (!raw) return null;
 
+  // Recuperar el nombre del archivo, incluso
+  // si la base de datos conserva una URL antigua.
+  let filename;
 
+  try {
+    const pathname = raw.startsWith("http://") ||
+      raw.startsWith("https://")
+      ? new URL(raw).pathname
+      : raw;
 
-
-
-
-
-  if (raw.startsWith("http://") || raw.startsWith("https://")) {
-
-
-
-    return raw;
-
-
-
+    filename = path.basename(
+      pathname.replace(/\\/g, "/")
+    );
+  } catch {
+    return null;
   }
 
-
-
-
-
-
-
-  if (raw.startsWith("/uploads/")) {
-
-
-
-    return `${req.protocol}://${req.get("host")}${raw}`;
-
-
-
+  if (
+    !filename ||
+    filename === "." ||
+    filename === ".." ||
+    !/^[a-zA-Z0-9._-]+$/.test(filename)
+  ) {
+    return null;
   }
 
-
-
-
-
-
-
-  if (raw.startsWith("uploads/")) {
-
-
-
-    return `${req.protocol}://${req.get("host")}/${raw}`;
-
-
-
-  }
-
-
-
-
-
-
-
-  return `${req.protocol}://${req.get("host")}/uploads/${raw.replace(
-
-
-
-    /^\/+/,
-
-
-
-    ""
-
-
-
-  )}`;
-
-
-
+  return `/api/admin/comprobantes/${encodeURIComponent(filename)}`;
 }
-
-
-
-
 
 
 
 function getMailTransporter() {
 
-
-
   return nodemailer.createTransport({
-
-
 
     host: process.env.SMTP_HOST,
 
-
-
     port: Number(process.env.SMTP_PORT || 587),
-
-
 
     secure: String(process.env.SMTP_SECURE || "false") === "true",
 
-
-
     auth: {
-
-
 
       user: process.env.SMTP_USER,
 
-
-
       pass: process.env.SMTP_PASS,
-
-
 
     },
 
-
-
   });
 
-
-
 }
-
-
-
-
-
 
 
 // ======================================================
@@ -235,66 +121,32 @@ function getMailTransporter() {
 // ======================================================
 
 
-
-
-
-
-
 exports.getDashboard = async (req, res) => {
-
-
 
   try {
 
-
-
     const reservasHoyRows = await query(`
-
-
 
       SELECT COUNT(*) AS total
 
-
-
       FROM reserva
 
-
-
       WHERE fecha = CURDATE()
-
-
 
     `);
 
 
-
-
-
-
-
     const pagosPendientesRows = await query(`
-
-
 
       SELECT
 
-
-
         COUNT(*) AS total,
-
-
 
         COALESCE(SUM(monto), 0) AS monto
 
-
-
       FROM pago
 
-
-
       WHERE estado = 'pendiente'
-
-
 
     `);
 
@@ -365,117 +217,63 @@ exports.getDashboard = async (req, res) => {
     `);
 
 
-
-
-
-
-
     const reservasSemanaRows = await query(`
-
-
 
       SELECT
 
-
-
         DAYOFWEEK(fecha) AS dia_num,
-
-
 
         COUNT(*) AS total
 
-
-
       FROM reserva
-
-
 
       WHERE fecha BETWEEN DATE_SUB(CURDATE(), INTERVAL 6 DAY)
 
-
-
         AND CURDATE()
-
-
 
       GROUP BY DAYOFWEEK(fecha)
 
-
-
       ORDER BY DAYOFWEEK(fecha)
 
-
-
     `);
-
-
-
-
-
 
 
     const horariosRows = await query(`
 
-
-
       SELECT
-
-
 
         hora_inicio,
 
-
-
         COUNT(*) AS total
-
-
 
       FROM reserva
 
-
-
       GROUP BY hora_inicio
 
-
-
       ORDER BY total DESC, hora_inicio ASC
-
-
 
       LIMIT 8
 
 
-
     `);
-
-
-
-
-
 
 
     const diasMap = {
 
 
-
       1: "Dom",
-
 
 
       2: "Lun",
 
 
-
       3: "Mar",
-
 
 
       4: "Mié",
 
 
-
       5: "Jue",
-
 
 
       6: "Vie",
@@ -2431,7 +2229,6 @@ exports.getPagosPendientes = async (
 
 
 };
-
 
 
 
@@ -5910,15 +5707,21 @@ exports.createAdministrador = async (
 
 
 
+
+
       });
 
 
 
     }
 
+    const errorPassword = validarPassword(password);
 
-
-
+    if (errorPassword) {
+      return res.status(400).json({
+        mensaje: errorPassword,
+      });
+    }
 
 
 
@@ -6217,7 +6020,7 @@ exports.getReportesResumen = async (
   res
 ) => {
   try {
-    
+
     // ======================================================
     // CONSULTAS DEL REPORTE EN PARALELO
     // ======================================================
@@ -8304,6 +8107,65 @@ exports.marcarDevolucionRealizada = async (
       mensaje:
         "Error al marcar la devolución como realizada",
       error: error.message,
+    });
+  }
+};
+
+// Consultar comprobantes mediante acceso exclusivo de administradores.
+exports.verComprobante = (req, res) => {
+  try {
+    const { filename } = req.params;
+
+    // Evitar nombres manipulados o rutas externas.
+    if (
+      !filename ||
+      filename !== path.basename(filename) ||
+      filename.includes("..") ||
+      !/^[a-zA-Z0-9._-]+$/.test(filename)
+    ) {
+      return res.status(400).json({
+        mensaje: "Nombre de archivo inválido."
+      });
+    }
+
+    const uploadsRoot = path.resolve(
+      process.env.UPLOADS_DIR ||
+      path.join(__dirname, "../uploads")
+    );
+
+    const carpeta = path.resolve(
+      uploadsRoot,
+      "comprobantes"
+    );
+
+    const archivo = path.resolve(carpeta, filename);
+
+    if (!archivo.startsWith(carpeta + path.sep)) {
+      return res.status(403).json({
+        mensaje: "Acceso denegado."
+      });
+    }
+
+    if (!fs.existsSync(archivo)) {
+      return res.status(404).json({
+        mensaje: "Comprobante no encontrado."
+      });
+    }
+
+    res.set({
+      "Cache-Control": "private, no-store, no-cache, must-revalidate",
+      "Pragma": "no-cache",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Disposition": "inline"
+    });
+
+    return res.sendFile(archivo);
+
+  } catch (error) {
+    console.error("Error consultando comprobante:", error);
+
+    return res.status(500).json({
+      mensaje: "No fue posible consultar el comprobante."
     });
   }
 };

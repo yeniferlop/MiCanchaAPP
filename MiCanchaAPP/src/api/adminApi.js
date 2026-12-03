@@ -28,7 +28,7 @@ export function getUsuario() {
 export async function adminFetch(
   path,
   options = {}
-) {
+  ) {
   const token = getToken();
 
   const isFormData =
@@ -39,17 +39,17 @@ export async function adminFetch(
     ...(isFormData
       ? {}
       : options.body
-      ? {
+        ? {
           "Content-Type":
             "application/json",
         }
-      : {}),
+        : {}),
     ...(options.headers || {}),
     ...(token
       ? {
-          Authorization:
-            `Bearer ${token}`,
-        }
+        Authorization:
+          `Bearer ${token}`,
+      }
       : {}),
   };
 
@@ -81,11 +81,11 @@ export async function adminFetch(
     if (!response.ok) {
       const err = new Error(
         (data && data.mensaje) ||
-          (data && data.message) ||
-          (typeof data ===
-            "string" &&
-            data) ||
-          `Error ${response.status}`
+        (data && data.message) ||
+        (typeof data ===
+          "string" &&
+          data) ||
+        `Error ${response.status}`
       );
 
       err.status =
@@ -119,6 +119,56 @@ export async function adminFetch(
 
     throw error;
   }
+}
+
+export async function abrirComprobantePrivado(filename) {
+  const token = getToken();
+
+  if (!token) {
+    throw new Error("La sesión ha vencido. Inicia sesión nuevamente.");
+  }
+
+  const nombre = String(filename || "")
+    .split("/")
+    .pop()
+    .trim();
+
+  if (!nombre) {
+    throw new Error("No se encontró el comprobante.");
+  }
+
+  const response = await fetch(
+    `${API_URL}/api/admin/comprobantes/${encodeURIComponent(nombre)}`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      cache: "no-store",
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error(
+      response.status === 404
+        ? "El comprobante no existe."
+        : "No fue posible abrir el comprobante."
+    );
+  }
+
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+
+  const ventana = window.open(objectUrl, "_blank");
+
+  if (!ventana) {
+    URL.revokeObjectURL(objectUrl);
+    throw new Error("Permite las ventanas emergentes para visualizar el comprobante.");
+  }
+
+  ventana.addEventListener("beforeunload", () => {
+    URL.revokeObjectURL(objectUrl);
+  }, { once: true });
 }
 
 export function adminLogout() {
@@ -182,8 +232,7 @@ export async function getAdminReservas(
     query.toString();
 
   return adminFetch(
-    `/api/admin/reservas${
-      qs ? `?${qs}` : ""
+    `/api/admin/reservas${qs ? `?${qs}` : ""
     }`
   );
 }
@@ -235,8 +284,7 @@ export async function getAdminUsuarios(
     query.toString();
 
   return adminFetch(
-    `/api/admin/usuarios${
-      qs ? `?${qs}` : ""
+    `/api/admin/usuarios${qs ? `?${qs}` : ""
     }`
   );
 }
@@ -304,6 +352,9 @@ export async function confirmarPagoPresencial(
     }
   );
 }
+
+
+
 
 // ======================================================
 // DEVOLUCIONES

@@ -34,6 +34,11 @@ router.patch(
 // =========================
 
 router.get(
+  "/comprobantes/:filename",
+  adminController.verComprobante
+);
+
+router.get(
   "/pagos/pendientes",
   adminController.getPagosPendientes
 );
@@ -47,6 +52,8 @@ router.patch(
   "/pagos/:id/rechazar",
   adminController.rechazarPago
 );
+
+
 
 // =========================
 // DEVOLUCIONES

@@ -2,19 +2,72 @@
 
 const express = require("express");
 const router = express.Router();
+const { rateLimit } = require("express-rate-limit");
 
 const authController = require("../controllers/authController");
 const authMiddleware = require("../middlewares/authMiddleware");
 
-router.post("/register", authController.register);
-router.post("/login", authController.login);
-router.post("/verificar-correo", authController.verificarCorreo);
-router.post("/reenviar-verificacion", authController.reenviarVerificacion);
-router.post("/forgot-password", authController.forgotPassword);
-router.post("/reset-password-token", authController.resetPasswordWithToken);
-router.post("/reset-password", authController.resetPassword);
+// Limitar intentos de inicio de sesión.
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  message: {
+    mensaje:
+      "Demasiados intentos de inicio de sesión. Intenta nuevamente en 15 minutos.",
+  },
+});
 
-// Renovar sesión con un token vigente
+// Limitar solicitudes de recuperación y verificación.
+const recoveryLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    mensaje:
+      "Demasiadas solicitudes. Intenta nuevamente en 15 minutos.",
+  },
+});
+
+router.post("/register", recoveryLimiter, authController.register);
+
+router.post("/login", loginLimiter, authController.login);
+
+router.post(
+  "/verificar-correo",
+  recoveryLimiter,
+  authController.verificarCorreo
+);
+
+router.post(
+  "/reenviar-verificacion",
+  recoveryLimiter,
+  authController.reenviarVerificacion
+);
+
+router.post(
+  "/forgot-password",
+  recoveryLimiter,
+  authController.forgotPassword
+);
+
+router.post(
+  "/reset-password-token",
+  recoveryLimiter,
+  authController.resetPasswordWithToken
+);
+
+// La ruta antigua también exige un token válido.
+router.post(
+  "/reset-password",
+  recoveryLimiter,
+  authController.resetPasswordWithToken
+);
+
+// Renovación de sesión.
 router.post(
   "/renovar-sesion",
   authMiddleware,

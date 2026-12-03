@@ -7,7 +7,9 @@ import {
   aprobarPago,
   rechazarPago,
   confirmarPagoPresencial,
+  abrirComprobantePrivado,
 } from "@/api/adminApi";
+
 
 function formatFecha(value) {
   if (!value) return "-";
@@ -164,7 +166,7 @@ export default function AdminPagosPage() {
     } catch (error) {
       alert(
         error.message ||
-          "Error cargando pagos"
+        "Error cargando pagos"
       );
     } finally {
       setLoading(false);
@@ -218,7 +220,7 @@ export default function AdminPagosPage() {
     } catch (error) {
       alert(
         error.message ||
-          "Error aprobando pago"
+        "Error aprobando pago"
       );
     } finally {
       setAccionandoId(null);
@@ -279,7 +281,7 @@ export default function AdminPagosPage() {
     } catch (error) {
       setErrorRechazo(
         error.message ||
-          "No fue posible rechazar el pago."
+        "No fue posible rechazar el pago."
       );
     } finally {
       setAccionandoId(null);
@@ -307,10 +309,22 @@ export default function AdminPagosPage() {
     } catch (error) {
       alert(
         error.message ||
-          "Error confirmando pago presencial"
+        "Error confirmando pago presencial"
       );
     } finally {
       setAccionandoId(null);
+    }
+  }
+
+
+  async function verComprobante(url) {
+    try {
+      await abrirComprobantePrivado(url);
+    } catch (error) {
+      alert(
+        error.message ||
+        "No fue posible visualizar el comprobante."
+      );
     }
   }
 
@@ -558,8 +572,8 @@ export default function AdminPagosPage() {
 
                         {r.hora_fin
                           ? ` - ${formatHora(
-                              r.hora_fin
-                            )}`
+                            r.hora_fin
+                          )}`
                           : ""}
                       </td>
 
@@ -588,16 +602,13 @@ export default function AdminPagosPage() {
 
                       <td className="px-4 py-4">
                         {r.comprobante_url ? (
-                          <a
-                            href={
-                              r.comprobante_url
-                            }
-                            target="_blank"
-                            rel="noreferrer"
+                          <button
+                            type="button"
+                            onClick={() => verComprobante(r.comprobante)}
                             className="text-blue-700 font-medium hover:underline focus:outline-none focus:ring-2 focus:ring-blue-700 focus:ring-offset-2 rounded"
                           >
                             Ver archivo
-                          </a>
+                          </button>
                         ) : (
                           <span className="text-gray-700">
                             -
@@ -675,11 +686,11 @@ export default function AdminPagosPage() {
 
                           {estadoPago !==
                             "pendiente" && (
-                            <span className="text-sm text-gray-700">
-                              Sin acciones
-                              disponibles
-                            </span>
-                          )}
+                              <span className="text-sm text-gray-700">
+                                Sin acciones
+                                disponibles
+                              </span>
+                            )}
                         </div>
                       </td>
                     </tr>
@@ -806,7 +817,7 @@ export default function AdminPagosPage() {
                 className="rounded-xl bg-red-700 px-5 py-2.5 font-semibold text-white hover:bg-red-800 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-red-700 focus:ring-offset-2"
               >
                 {accionandoId ===
-                pagoARechazar
+                  pagoARechazar
                   ? "Rechazando..."
                   : "Confirmar rechazo"}
               </button>

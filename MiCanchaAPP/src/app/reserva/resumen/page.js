@@ -37,7 +37,7 @@ export default function ResumenReservaPage() {
 
       setMetodoPago(
         data.metodo_pago &&
-        data.metodo_pago !== "pendiente"
+          data.metodo_pago !== "pendiente"
           ? data.metodo_pago
           : ""
       );
@@ -217,6 +217,52 @@ export default function ResumenReservaPage() {
     }
   };
 
+
+
+  // Abrir comprobante mediante acceso privado.
+  const verComprobantePrivado = async () => {
+    const token = getToken();
+
+    if (!token) {
+      alert("Tu sesión ha vencido. Inicia sesión nuevamente.");
+      return;
+    }
+
+    const ventana = window.open("about:blank", "_blank");
+
+    if (!ventana) {
+      alert("Permite las ventanas emergentes para ver el comprobante.");
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        `${API_URL}/api/reservas/${resumen.id_reserva}/comprobante`,
+        {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`
+          },
+          cache: "no-store"
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("No fue posible consultar el comprobante.");
+      }
+
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+
+      ventana.location.href = objectUrl;
+
+    } catch (error) {
+      ventana.close();
+      alert(error.message);
+    }
+  };
+
+
   // PANTALLA DE CARGA
   if (!resumen) {
     return (
@@ -226,10 +272,6 @@ export default function ResumenReservaPage() {
     );
   }
 
-  // DIRECCIÓN DEL COMPROBANTE
-  const urlComprobante = resumen.comprobante
-    ? `${API_URL}${resumen.comprobante}`
-    : null;
 
   return (
     <main className="min-h-screen bg-[#f5f6f8] p-6 md:p-10">
@@ -351,14 +393,15 @@ export default function ResumenReservaPage() {
                     Comprobante actual
                   </h2>
 
-                  <a
-                    href={urlComprobante}
-                    target="_blank"
-                    rel="noreferrer"
+
+                  <button
+                    type="button"
+                    onClick={verComprobantePrivado}
                     className="text-blue-600 underline break-all"
                   >
                     Ver comprobante subido
-                  </a>
+                  </button>
+
 
                   <div className="mt-4">
                     <button
@@ -561,8 +604,8 @@ export default function ResumenReservaPage() {
                         {cargando
                           ? "Procesando..."
                           : resumen.comprobante
-                          ? "Actualizar comprobante"
-                          : "Enviar comprobante"}
+                            ? "Actualizar comprobante"
+                            : "Enviar comprobante"}
                       </button>
                     </div>
                   )}

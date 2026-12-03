@@ -2,7 +2,7 @@ const express = require("express");
 const router = express.Router();
 
 const reservaController = require("../controllers/reservaController");
-const upload = require("../middlewares/uploadComprobante");
+const uploadComprobante = require("../middlewares/uploadComprobante");
 const authMiddleware = require("../middlewares/authMiddleware");
 
 
@@ -14,7 +14,21 @@ router.post(
 
 
 // IMPORTANTE: antes de "/:id_usuario"
-router.get("/activas/todas", reservaController.obtenerReservasActivas);
+router.get(
+  "/activas/todas",
+  authMiddleware,
+  reservaController.obtenerReservasActivas
+);
+
+
+
+// Consultar comprobante propio mediante autenticación.
+router.get(
+  "/:id_reserva/comprobante",
+  authMiddleware,
+  reservaController.verMiComprobante
+);
+
 
 // SOLICITAR DEVOLUCIÓN
 router.post(
@@ -35,11 +49,9 @@ router.get(
 router.put(
   "/:id_reserva/pago",
   authMiddleware,
-  upload.single("comprobante"),
+  uploadComprobante,
   reservaController.actualizarMetodoPago
 );
-
-
 
 router.put(
   "/:id_reserva/cancelar",

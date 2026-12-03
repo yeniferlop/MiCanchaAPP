@@ -1,5 +1,6 @@
 ﻿const db = require("../db");
 const bcrypt = require("bcrypt");
+const validarPassword = require("../middlewares/validarPassword");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const nodemailer = require("nodemailer");
@@ -147,6 +148,14 @@ exports.register = async (req, res) => {
   if (!nombre || !correo || !telefono || !password) {
     return res.status(400).json({
       mensaje: "Completa todos los campos",
+    });
+  }
+
+  const errorPassword = validarPassword(password);
+
+  if (errorPassword) {
+    return res.status(400).json({
+      mensaje: errorPassword,
     });
   }
 
@@ -401,6 +410,14 @@ exports.resetPasswordWithToken = async (req, res) => {
       mensaje: "Debes enviar token y nueva contraseña",
     });
   }
+
+  const errorPassword = validarPassword(password);
+
+if (errorPassword) {
+  return res.status(400).json({
+    mensaje: errorPassword,
+  });
+}
 
   try {
     const tokenHash = crypto.createHash("sha256").update(token).digest("hex");

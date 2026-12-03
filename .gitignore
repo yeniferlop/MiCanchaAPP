@@ -40,3 +40,8 @@ _backups/
 # Archivos de Windows
 desktop.ini
 Thumbs.db
+
+# Respaldos locales y archivos de trabajo
+/respaldos/
+**/*RESPALDO*
+**/uploads/
