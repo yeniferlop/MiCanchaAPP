@@ -2,6 +2,7 @@ const db = require("../db");
 const dbPool = require("../dbPool");
 const nodemailer = require("nodemailer");
 require("dotenv").config();
+const supabase = require("../config/supabase");
 
 function getMailTransporter() {
   return nodemailer.createTransport({
@@ -527,7 +528,7 @@ exports.obtenerMisReservas = (
 };
 
 
-// Consultar comprobante exclusivamente por su propietario.
+
 exports.verMiComprobante = (req, res) => {
   const idReserva = Number(req.params.id_reserva);
   const idUsuario = Number(req.user?.id_usuario);
@@ -539,7 +540,7 @@ exports.verMiComprobante = (req, res) => {
     idUsuario <= 0
   ) {
     return res.status(401).json({
-      mensaje: "No autorizado."
+      mensaje: "No autorizado.",
     });
   }
 
@@ -551,70 +552,69 @@ exports.verMiComprobante = (req, res) => {
     LIMIT 1
   `;
 
-  db.query(sql, [idReserva, idUsuario], (error, resultados) => {
+  db.query(sql, [idReserva, idUsuario], async (error, resultados) => {
     if (error) {
       console.error("Error consultando comprobante:", error);
       return res.status(500).json({
-        mensaje: "No fue posible consultar el comprobante."
+        mensaje: "No fue posible consultar el comprobante.",
       });
     }
 
     if (!resultados.length || !resultados[0].comprobante) {
       return res.status(404).json({
-        mensaje: "Comprobante no encontrado."
+        mensaje: "Comprobante no encontrado.",
       });
     }
-
-    const path = require("path");
 
     const filename = String(resultados[0].comprobante)
       .replace(/\\/g, "/")
       .split("/")
       .pop();
 
-    if (
-      !filename ||
-      !/^[a-zA-Z0-9._-]+$/.test(filename) ||
-      filename.includes("..")
-    ) {
+    if (!filename || !/^[a-f0-9]{48}\.(pdf|jpg|png)$/i.test(filename)) {
       return res.status(400).json({
-        mensaje: "Nombre de archivo inválido."
+        mensaje: "Nombre de archivo inválido.",
       });
     }
 
-    const uploadsRoot = path.resolve(
-      process.env.UPLOADS_DIR ||
-      path.join(__dirname, "../uploads")
-    );
+    try {
+      const { data, error: downloadError } = await supabase.storage
+        .from("comprobantes")
+        .download(filename);
 
-    const carpeta = path.resolve(
-      uploadsRoot,
-      "comprobantes"
-    );
-
-    const archivo = path.resolve(carpeta, filename);
-
-    if (!archivo.startsWith(carpeta + path.sep)) {
-      return res.status(403).json({
-        mensaje: "Acceso denegado."
-      });
-    }
-
-    res.set({
-      "Cache-Control": "private, no-store, no-cache, must-revalidate",
-      "X-Content-Type-Options": "nosniff",
-      "Content-Disposition": "inline"
-    });
-
-    return res.sendFile(archivo, (err) => {
-      if (err && !res.headersSent) {
+      if (downloadError || !data) {
+        console.error("Error descargando comprobante:", downloadError);
         return res.status(404).json({
-          mensaje: "El archivo no está disponible."
+          mensaje: "El comprobante no está disponible.",
         });
       }
-    });
+
+      const buffer = Buffer.from(await data.arrayBuffer());
+
+      const mime = {
+        pdf: "application/pdf",
+        jpg: "image/jpeg",
+        png: "image/png",
+      }[filename.split(".").pop().toLowerCase()];
+
+      res.set({
+        "Content-Type": mime,
+        "Content-Length": buffer.length,
+        "Cache-Control": "private, no-store, no-cache, must-revalidate",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": "inline",
+      });
+
+      return res.send(buffer);
+    } catch (downloadError) {
+      console.error("Error consultando Supabase:", downloadError);
+      return res.status(500).json({
+        mensaje: "No fue posible consultar el comprobante.",
+      });
+    }
   });
 };
+
 
 
 // ======================================================

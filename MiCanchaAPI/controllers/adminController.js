@@ -5,6 +5,7 @@ const validarPassword = require("../middlewares/validarPassword");
 const nodemailer = require("nodemailer");
 const fs = require("fs");
 const path = require("path");
+const supabase = require("../config/supabase");
 
 
 require("dotenv").config();
@@ -8112,60 +8113,55 @@ exports.marcarDevolucionRealizada = async (
 };
 
 // Consultar comprobantes mediante acceso exclusivo de administradores.
-exports.verComprobante = (req, res) => {
+
+exports.verComprobante = async (req, res) => {
   try {
     const { filename } = req.params;
 
-    // Evitar nombres manipulados o rutas externas.
     if (
       !filename ||
-      filename !== path.basename(filename) ||
-      filename.includes("..") ||
-      !/^[a-zA-Z0-9._-]+$/.test(filename)
+      !/^[a-f0-9]{48}\.(pdf|jpg|png)$/i.test(filename)
     ) {
       return res.status(400).json({
-        mensaje: "Nombre de archivo inválido."
+        mensaje: "Nombre de archivo inválido.",
       });
     }
 
-    const uploadsRoot = path.resolve(
-      process.env.UPLOADS_DIR ||
-      path.join(__dirname, "../uploads")
-    );
+    const { data, error } = await supabase.storage
+      .from("comprobantes")
+      .download(filename);
 
-    const carpeta = path.resolve(
-      uploadsRoot,
-      "comprobantes"
-    );
+    if (error || !data) {
+      console.error("Error descargando comprobante:", error);
 
-    const archivo = path.resolve(carpeta, filename);
-
-    if (!archivo.startsWith(carpeta + path.sep)) {
-      return res.status(403).json({
-        mensaje: "Acceso denegado."
-      });
-    }
-
-    if (!fs.existsSync(archivo)) {
       return res.status(404).json({
-        mensaje: "Comprobante no encontrado."
+        mensaje: "Comprobante no encontrado.",
       });
     }
+
+    const buffer = Buffer.from(await data.arrayBuffer());
+
+    const mime = {
+      pdf: "application/pdf",
+      jpg: "image/jpeg",
+      png: "image/png",
+    }[filename.split(".").pop().toLowerCase()];
 
     res.set({
+      "Content-Type": mime,
+      "Content-Length": buffer.length,
       "Cache-Control": "private, no-store, no-cache, must-revalidate",
       "Pragma": "no-cache",
       "X-Content-Type-Options": "nosniff",
-      "Content-Disposition": "inline"
+      "Content-Disposition": "inline",
     });
 
-    return res.sendFile(archivo);
-
+    return res.send(buffer);
   } catch (error) {
     console.error("Error consultando comprobante:", error);
 
     return res.status(500).json({
-      mensaje: "No fue posible consultar el comprobante."
+      mensaje: "No fue posible consultar el comprobante.",
     });
   }
 };
