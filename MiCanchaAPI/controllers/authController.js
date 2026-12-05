@@ -18,6 +18,40 @@ function query(sql, params = []) {
   });
 }
 
+
+// Registrar eventos de seguridad sin interrumpir el funcionamiento
+// normal de la aplicación.
+async function registrarAuditoria(req, {
+  idUsuario = null,
+  evento,
+  resultado,
+  detalle = null,
+}) {
+  try {
+    await query(
+      `INSERT INTO registro_auditoria (
+        id_usuario,
+        evento,
+        resultado,
+        detalle,
+        direccion_ip,
+        agente_usuario
+      ) VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        idUsuario,
+        evento,
+        resultado,
+        detalle,
+        req.ip || null,
+        String(req.get("user-agent") || "").slice(0, 500) || null,
+      ]
+    );
+  } catch (error) {
+    console.error("No fue posible registrar la auditoría:", error.message);
+  }
+}
+
+
 function getFrontendUrl() {
   return (process.env.FRONTEND_URL || "http://localhost:9002").replace(/\/+$/, "");
 }
@@ -42,11 +76,19 @@ function getMailTransporter() {
   });
 }
 
+
+
 // LOGIN
-exports.login = (req, res) => {
+exports.login = async (req, res) => {
   const { correo, telefono, password } = req.body;
 
   if ((!correo && !telefono) || !password) {
+    await registrarAuditoria(req, {
+      evento: "LOGIN",
+      resultado: "FALLIDO",
+      detalle: "Datos incompletos para iniciar sesión",
+    });
+
     return res.status(400).json({
       mensaje: "Debes enviar correo o teléfono, y la contraseña",
     });
@@ -71,15 +113,16 @@ exports.login = (req, res) => {
     values = [telefono.trim()];
   }
 
-  db.query(sql, values, async (error, result) => {
-    if (error) {
-      return res.status(500).json({
-        mensaje: "Error en el servidor",
-        error,
-      });
-    }
+  try {
+    const result = await query(sql, values);
 
     if (!result || result.length === 0) {
+      await registrarAuditoria(req, {
+        evento: "LOGIN",
+        resultado: "FALLIDO",
+        detalle: "Usuario no encontrado",
+      });
+
       return res.status(401).json({
         mensaje: "Credenciales incorrectas",
       });
@@ -87,59 +130,98 @@ exports.login = (req, res) => {
 
     const usuario = result[0];
 
-    try {
-      const passwordCorrecta = await bcrypt.compare(password, usuario.password);
+    const passwordCorrecta = await bcrypt.compare(
+      password,
+      usuario.password
+    );
 
-      if (!passwordCorrecta) {
-        return res.status(401).json({
-          mensaje: "Credenciales incorrectas",
-        });
-      }
-
-      if (Number(usuario.activo) === 0) {
-        return res.status(403).json({
-          mensaje: "Tu cuenta está inactiva. Contacta al administrador.",
-        });
-      }
-
-      const rolNormalizado = String(usuario.rol || "").trim().toLowerCase();
-
-      if (rolNormalizado !== "admin" && Number(usuario.email_verificado) !== 1) {
-        return res.status(403).json({
-          mensaje: "Debes verificar tu correo electrónico antes de iniciar sesión. Revisa tu bandeja de entrada.",
-        });
-      }
-
-      const token = jwt.sign(
-        {
-          id: usuario.id_usuario,
-          id_usuario: usuario.id_usuario,
-          correo: usuario.correo,
-          rol: rolNormalizado,
-        },
-        process.env.JWT_SECRET,
-        { expiresIn: "7d" }
-      );
-
-      return res.status(200).json({
-        mensaje: "Login correcto",
-        token,
-        usuario: {
-          id_usuario: usuario.id_usuario,
-          nombre: usuario.nombre,
-          correo: usuario.correo,
-          telefono: usuario.telefono,
-          rol: rolNormalizado,
-        },
+    if (!passwordCorrecta) {
+      await registrarAuditoria(req, {
+        idUsuario: usuario.id_usuario,
+        evento: "LOGIN",
+        resultado: "FALLIDO",
+        detalle: "Contraseña incorrecta",
       });
-    } catch (err) {
-      return res.status(500).json({
-        mensaje: "Error al validar la contraseña",
-        error: err,
+
+      return res.status(401).json({
+        mensaje: "Credenciales incorrectas",
       });
     }
-  });
+
+    if (Number(usuario.activo) === 0) {
+      await registrarAuditoria(req, {
+        idUsuario: usuario.id_usuario,
+        evento: "LOGIN",
+        resultado: "BLOQUEADO",
+        detalle: "Intento de acceso con cuenta inactiva",
+      });
+
+      return res.status(403).json({
+        mensaje: "Tu cuenta está inactiva. Contacta al administrador.",
+      });
+    }
+
+    const rolNormalizado = String(usuario.rol || "")
+      .trim()
+      .toLowerCase();
+
+    if (
+      rolNormalizado !== "admin" &&
+      Number(usuario.email_verificado) !== 1
+    ) {
+      await registrarAuditoria(req, {
+        idUsuario: usuario.id_usuario,
+        evento: "LOGIN",
+        resultado: "BLOQUEADO",
+        detalle: "Correo electrónico sin verificar",
+      });
+
+      return res.status(403).json({
+        mensaje:
+          "Debes verificar tu correo electrónico antes de iniciar sesión. Revisa tu bandeja de entrada.",
+      });
+    }
+
+    const token = jwt.sign(
+      {
+        id: usuario.id_usuario,
+        id_usuario: usuario.id_usuario,
+        correo: usuario.correo,
+        rol: rolNormalizado,
+      },
+      process.env.JWT_SECRET,
+      { expiresIn: "7d" }
+    );
+
+    await registrarAuditoria(req, {
+      idUsuario: usuario.id_usuario,
+      evento: "LOGIN",
+      resultado: "EXITOSO",
+      detalle: "Inicio de sesión autorizado",
+    });
+
+    return res.status(200).json({
+      mensaje: "Login correcto",
+      token,
+      usuario: {
+        id_usuario: usuario.id_usuario,
+        nombre: usuario.nombre,
+        correo: usuario.correo,
+        telefono: usuario.telefono,
+        rol: rolNormalizado,
+      },
+    });
+
+  } catch (err) {
+    console.error("Error en inicio de sesión:", err);
+
+    return res.status(500).json({
+      mensaje: "Error al validar las credenciales",
+    });
+  }
 };
+
+
 
 // REGISTRO
 exports.register = async (req, res) => {
@@ -413,11 +495,11 @@ exports.resetPasswordWithToken = async (req, res) => {
 
   const errorPassword = validarPassword(password);
 
-if (errorPassword) {
-  return res.status(400).json({
-    mensaje: errorPassword,
-  });
-}
+  if (errorPassword) {
+    return res.status(400).json({
+      mensaje: errorPassword,
+    });
+  }
 
   try {
     const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
