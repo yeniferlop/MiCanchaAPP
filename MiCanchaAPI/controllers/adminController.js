@@ -7,7 +7,6 @@ const fs = require("fs");
 const path = require("path");
 const supabase = require("../config/supabase");
 
-
 require("dotenv").config();
 
 // ======================================================
@@ -17,39 +16,29 @@ require("dotenv").config();
 // ======================================================
 
 async function query(sql, params = []) {
-
   if (db && typeof db.promise === "function") {
-
     const [rows] = await db.promise().query(sql, params);
     return rows;
   }
 
-
   return new Promise((resolve, reject) => {
-
     db.query(sql, params, (err, rows) => {
-
       if (err) return reject(err);
 
       resolve(rows);
-
     });
-
   });
-
 }
 
-
-
 async function reportQuery(sql, params = []) {
-  const pool = typeof reportPool.promise === "function"
-    ? reportPool.promise()
-    : reportPool;
+  const pool =
+    typeof reportPool.promise === "function"
+      ? reportPool.promise()
+      : reportPool;
 
   const [rows] = await pool.query(sql, params);
   return rows;
 }
-
 
 function buildFileUrl(req, value) {
   if (!value) return null;
@@ -62,14 +51,12 @@ function buildFileUrl(req, value) {
   let filename;
 
   try {
-    const pathname = raw.startsWith("http://") ||
-      raw.startsWith("https://")
-      ? new URL(raw).pathname
-      : raw;
+    const pathname =
+      raw.startsWith("http://") || raw.startsWith("https://")
+        ? new URL(raw).pathname
+        : raw;
 
-    filename = path.basename(
-      pathname.replace(/\\/g, "/")
-    );
+    filename = path.basename(pathname.replace(/\\/g, "/"));
   } catch {
     return null;
   }
@@ -86,12 +73,8 @@ function buildFileUrl(req, value) {
   return `/api/admin/comprobantes/${encodeURIComponent(filename)}`;
 }
 
-
-
 function getMailTransporter() {
-
   return nodemailer.createTransport({
-
     host: process.env.SMTP_HOST,
 
     port: Number(process.env.SMTP_PORT || 587),
@@ -99,33 +82,21 @@ function getMailTransporter() {
     secure: String(process.env.SMTP_SECURE || "false") === "true",
 
     auth: {
-
       user: process.env.SMTP_USER,
 
       pass: process.env.SMTP_PASS,
-
     },
-
   });
-
 }
 
-
 // ======================================================
-
-
 
 // DASHBOARD
 
-
-
 // ======================================================
 
-
 exports.getDashboard = async (req, res) => {
-
   try {
-
     const reservasHoyRows = await query(`
 
       SELECT COUNT(*) AS total
@@ -135,7 +106,6 @@ exports.getDashboard = async (req, res) => {
       WHERE fecha = CURDATE()
 
     `);
-
 
     const pagosPendientesRows = await query(`
 
@@ -201,8 +171,6 @@ exports.getDashboard = async (req, res) => {
 
     `);
 
-
-
     const usuariosTotalesRows = await query(`
 
 
@@ -216,7 +184,6 @@ exports.getDashboard = async (req, res) => {
 
 
     `);
-
 
     const reservasSemanaRows = await query(`
 
@@ -238,7 +205,6 @@ exports.getDashboard = async (req, res) => {
 
     `);
 
-
     const horariosRows = await query(`
 
       SELECT
@@ -258,276 +224,85 @@ exports.getDashboard = async (req, res) => {
 
     `);
 
-
     const diasMap = {
-
-
       1: "Dom",
-
 
       2: "Lun",
 
-
       3: "Mar",
-
 
       4: "Mié",
 
-
       5: "Jue",
-
 
       6: "Vie",
 
-
-
       7: "Sáb",
-
-
-
     };
-
-
-
-
-
-
 
     const ordenDias = [2, 3, 4, 5, 6, 7, 1];
 
-
-
-
-
-
-
     const reservasPorSemana = ordenDias.map((dia) => {
-
-
-
-      const row = reservasSemanaRows.find(
-
-
-
-        (r) => Number(r.dia_num) === dia
-
-
-
-      );
-
-
-
-
-
-
+      const row = reservasSemanaRows.find((r) => Number(r.dia_num) === dia);
 
       return {
-
-
-
         dia: diasMap[dia],
 
-
-
         total: Number(row?.total || 0),
-
-
-
       };
-
-
-
     });
 
-
-
-
-
-
-
     const horariosMasDemandados = horariosRows.map((row) => ({
-
-
-
-      hora: row.hora_inicio
-
-
-
-        ? String(row.hora_inicio).slice(0, 5)
-
-
-
-        : "-",
-
-
+      hora: row.hora_inicio ? String(row.hora_inicio).slice(0, 5) : "-",
 
       total: Number(row.total || 0),
-
-
-
     }));
 
-
-
-
-
-
-
     return res.json({
-
-
-
       reservasHoy: Number(reservasHoyRows[0]?.total || 0),
 
+      pagosPendientes: Number(pagosPendientesRows[0]?.total || 0),
 
-
-      pagosPendientes: Number(
-
-
-
-        pagosPendientesRows[0]?.total || 0
-
-
-
-      ),
-
-
-
-      montoPagosPendientes: Number(
-
-
-
-        pagosPendientesRows[0]?.monto || 0
-
-
-
-      ),
-
-
+      montoPagosPendientes: Number(pagosPendientesRows[0]?.monto || 0),
 
       ingresosMes: Number(ingresosMesRows[0]?.total || 0),
 
-
-
-      usuariosTotales: Number(
-
-
-
-        usuariosTotalesRows[0]?.total || 0
-
-
-
-      ),
-
-
+      usuariosTotales: Number(usuariosTotalesRows[0]?.total || 0),
 
       reservasPorSemana,
 
-
-
       horariosMasDemandados,
-
-
-
     });
-
-
-
   } catch (error) {
-
-
-
     console.error("getDashboard error:", error);
 
-
-
-
-
-
-
     return res.status(500).json({
-
-
-
       message: "Error cargando dashboard admin",
 
-
-
       error: error.message,
-
-
-
     });
-
-
-
   }
-
-
-
 };
 
-
-
-
-
-
-
 // ======================================================
-
-
 
 // RESERVAS
 
-
-
 // ======================================================
 
-
-
-
-
-
-
 exports.getReservas = async (req, res) => {
-
-
-
   try {
-
-
-
     const {
-
-
-
       q,
-
-
 
       fecha,
 
-
-
       estado,
-
-
 
       estado_pago,
 
-
-
       metodo_pago,
-
-
-
     } = req.query;
-
-
-
-
-
-
 
     let sql = `
 
@@ -643,104 +418,33 @@ exports.getReservas = async (req, res) => {
 
     `;
 
-
-
-
-
-
-
     const params = [];
 
-
-
-
-
-
-
     if (fecha) {
-
-
-
       sql += ` AND r.fecha = ?`;
 
-
-
       params.push(fecha);
-
-
-
     }
-
-
-
-
-
-
 
     if (estado) {
-
-
-
       sql += ` AND r.estado = ?`;
 
-
-
       params.push(estado);
-
-
-
     }
-
-
-
-
-
-
 
     if (estado_pago) {
-
-
-
       sql += ` AND r.estado_pago = ?`;
 
-
-
       params.push(estado_pago);
-
-
-
     }
-
-
-
-
-
-
 
     if (metodo_pago) {
-
-
-
       sql += ` AND r.metodo_pago = ?`;
 
-
-
       params.push(metodo_pago);
-
-
-
     }
 
-
-
-
-
-
-
     if (q) {
-
-
-
       sql += `
 
 
@@ -771,51 +475,18 @@ exports.getReservas = async (req, res) => {
 
       `;
 
-
-
-
-
-
-
       const term = `%${q}%`;
 
-
-
-
-
-
-
       params.push(
-
-
+        term,
 
         term,
 
-
-
         term,
 
-
-
         term,
-
-
-
-        term
-
-
-
       );
-
-
-
     }
-
-
-
-
-
-
 
     sql += `
 
@@ -899,264 +570,73 @@ exports.getReservas = async (req, res) => {
 
     `;
 
-
-
-
-
-
-
     const rows = await query(sql, params);
 
-
-
-
-
-
-
     const reservas = rows.map((row) => ({
-
-
-
       id_reserva: row.id_reserva,
-
-
 
       id_pago: row.id_pago || null,
 
-
-
-
-
-
-
       fecha: row.fecha,
-
-
-
-
-
-
 
       hora_inicio: row.hora_inicio,
 
-
-
       hora_fin: row.hora_fin,
-
-
-
-
-
-
 
       estado: row.estado,
 
-
-
-
-
-
-
       total: Number(row.total || 0),
-
-
-
-
-
-
 
       metodo_pago: row.metodo_pago,
 
-
-
       estado_pago: row.estado_pago,
-
-
-
-
-
-
 
       comprobante: row.comprobante,
 
-
-
-
-
-
-
       comprobante_url: buildFileUrl(
-
-
-
         req,
 
-
-
-        row.comprobante
-
-
-
+        row.comprobante,
       ),
 
-
-
-
-
-
-
       usuario: {
-
-
-
         id_usuario: row.id_usuario,
-
-
 
         nombre: row.usuario_nombre,
 
-
-
         correo: row.usuario_correo,
 
-
-
         telefono: row.usuario_telefono,
-
-
-
       },
-
-
-
     }));
 
-
-
-
-
-
-
     return res.json(reservas);
-
-
-
   } catch (error) {
-
-
-
     console.error("getReservas error:", error);
 
-
-
-
-
-
-
     return res.status(500).json({
-
-
-
       message: "Error cargando reservas admin",
 
-
-
       error: error.message,
-
-
-
     });
-
-
-
   }
-
-
-
 };
 
-
-
-
-
-
-
 exports.updateEstadoReserva = async (req, res) => {
-
-
-
   try {
-
-
-
     const { id } = req.params;
-
-
 
     const { estado } = req.body;
 
-
-
-
-
-
-
     if (
-
-
-
-      ![
-
-
-
-        "pendiente",
-
-
-
-        "confirmada",
-
-
-
-        "cancelada",
-
-
-
-        "completada",
-
-
-
-      ].includes(estado)
-
-
-
+      !["pendiente", "confirmada", "cancelada", "completada"].includes(estado)
     ) {
-
-
-
       return res.status(400).json({
-
-
-
         message: "Estado inválido",
-
-
-
       });
-
-
-
     }
 
-
-
-
-
-
-
     const result = await query(
-
-
-
       `
 
 
@@ -1175,160 +655,48 @@ exports.updateEstadoReserva = async (req, res) => {
 
       `,
 
-
-
-      [estado, id]
-
-
-
+      [estado, id],
     );
-
-
-
-
-
-
 
     if (!result.affectedRows) {
-
-
-
       return res.status(404).json({
-
-
-
         message: "Reserva no encontrada",
-
-
-
       });
-
-
-
     }
 
-
-
-
-
-
-
     return res.json({
-
-
-
       message: "Estado de reserva actualizado",
-
-
-
     });
-
-
-
   } catch (error) {
-
-
-
     console.error(
-
-
-
       "updateEstadoReserva error:",
 
-
-
-      error
-
-
-
+      error,
     );
 
-
-
-
-
-
-
     return res.status(500).json({
-
-
-
-      message:
-
-
-
-        "Error actualizando estado de reserva",
-
-
+      message: "Error actualizando estado de reserva",
 
       error: error.message,
-
-
-
     });
-
-
-
   }
-
-
-
 };
 
-
-
-
-
-
-
 // ======================================================
-
-
 
 // PAGO PRESENCIAL
 
-
-
 // ======================================================
 
-
-
-
-
-
-
 exports.confirmarPagoPresencial = async (
-
-
-
   req,
 
-
-
-  res
-
-
-
+  res,
 ) => {
-
-
-
   try {
-
-
-
     const { id } = req.params;
 
-
-
-
-
-
-
     const reservaRows = await query(
-
-
-
       `
 
 
@@ -1359,60 +727,20 @@ exports.confirmarPagoPresencial = async (
 
       `,
 
-
-
-      [id]
-
-
-
+      [id],
     );
 
-
-
-
-
-
-
     if (!reservaRows.length) {
-
-
-
       return res.status(404).json({
-
-
-
         message: "Reserva no encontrada",
-
-
-
       });
-
-
-
     }
-
-
-
-
-
-
 
     const reserva = reservaRows[0];
 
-
-
-
-
-
-
     // Evitar confirmar presencial si ya existe un pago aprobado
 
-
-
     const pagoAprobadoRows = await query(
-
-
-
       `
 
 
@@ -1439,52 +767,16 @@ exports.confirmarPagoPresencial = async (
 
       `,
 
-
-
-      [id]
-
-
-
+      [id],
     );
 
-
-
-
-
-
-
     if (pagoAprobadoRows.length > 0) {
-
-
-
       return res.status(400).json({
-
-
-
-        message:
-
-
-
-          "Esta reserva ya tiene un pago aprobado",
-
-
-
+        message: "Esta reserva ya tiene un pago aprobado",
       });
-
-
-
     }
 
-
-
-
-
-
-
     const pagoRows = await query(
-
-
-
       `
 
 
@@ -1519,28 +811,11 @@ exports.confirmarPagoPresencial = async (
 
       `,
 
-
-
-      [id]
-
-
-
+      [id],
     );
 
-
-
-
-
-
-
     if (pagoRows.length) {
-
-
-
       await query(
-
-
-
         `
 
 
@@ -1583,40 +858,10 @@ exports.confirmarPagoPresencial = async (
 
         `,
 
-
-
-        [
-
-
-
-          Number(reserva.total || 0),
-
-
-
-          req.user.id_usuario,
-
-
-
-          pagoRows[0].id_pago,
-
-
-
-        ]
-
-
-
+        [Number(reserva.total || 0), req.user.id_usuario, pagoRows[0].id_pago],
       );
-
-
-
     } else {
-
-
-
       await query(
-
-
-
         `
 
 
@@ -1711,44 +956,11 @@ exports.confirmarPagoPresencial = async (
 
         `,
 
-
-
-        [
-
-
-
-          Number(reserva.total || 0),
-
-
-
-          id,
-
-
-
-          req.user.id_usuario,
-
-
-
-        ]
-
-
-
+        [Number(reserva.total || 0), id, req.user.id_usuario],
       );
-
-
-
     }
 
-
-
-
-
-
-
     await query(
-
-
-
       `
 
 
@@ -1779,128 +991,39 @@ exports.confirmarPagoPresencial = async (
 
       `,
 
-
-
-      [id]
-
-
-
+      [id],
     );
-
-
-
-
-
-
 
     return res.json({
-
-
-
-      message:
-
-
-
-        "Pago presencial confirmado correctamente",
-
-
-
+      message: "Pago presencial confirmado correctamente",
     });
-
-
-
   } catch (error) {
-
-
-
     console.error(
-
-
-
       "confirmarPagoPresencial error:",
 
-
-
-      error
-
-
-
+      error,
     );
 
-
-
-
-
-
-
     return res.status(500).json({
-
-
-
-      message:
-
-
-
-        "Error confirmando pago presencial",
-
-
+      message: "Error confirmando pago presencial",
 
       error: error.message,
-
-
-
     });
-
-
-
   }
-
-
-
 };
 
-
-
-
-
-
-
 // ======================================================
-
-
 
 // PAGOS
 
-
-
 // ======================================================
 
-
-
-
-
-
-
 exports.getPagosPendientes = async (
-
-
-
   req,
 
-
-
-  res
-
-
-
+  res,
 ) => {
-
-
-
   try {
-
-
-
     const rows = await query(`
 
 
@@ -2031,251 +1154,75 @@ exports.getPagosPendientes = async (
 
     `);
 
-
-
-
-
-
-
     const pagos = rows.map((row) => ({
-
-
-
       id_pago: row.id_pago,
-
-
-
-
-
-
 
       monto: Number(row.monto || 0),
 
-
-
-
-
-
-
       fecha_pago: row.fecha_pago,
-
-
-
-
-
-
 
       metodo: row.metodo,
 
-
-
-
-
-
-
       estado: row.estado,
-
-
-
-
-
-
 
       comprobante: row.comprobante,
 
-
-
-
-
-
-
       comprobante_url: buildFileUrl(
-
-
-
         req,
 
-
-
-        row.comprobante
-
-
-
+        row.comprobante,
       ),
 
-
-
-
-
-
-
       reserva: {
-
-
-
         id_reserva: row.id_reserva,
-
-
 
         fecha: row.reserva_fecha,
 
+        hora_inicio: row.reserva_hora_inicio,
 
-
-        hora_inicio:
-
-
-
-          row.reserva_hora_inicio,
-
-
-
-        hora_fin:
-
-
-
-          row.reserva_hora_fin,
-
-
-
+        hora_fin: row.reserva_hora_fin,
       },
 
-
-
-
-
-
-
       usuario: {
-
-
-
         id_usuario: row.id_usuario,
-
-
 
         nombre: row.usuario_nombre,
 
-
-
         correo: row.usuario_correo,
 
-
-
         telefono: row.usuario_telefono,
-
-
-
       },
-
-
-
     }));
 
-
-
-
-
-
-
     return res.json(pagos);
-
-
-
   } catch (error) {
-
-
-
     console.error(
-
-
-
       "getPagosPendientes error:",
 
-
-
-      error
-
-
-
+      error,
     );
 
-
-
-
-
-
-
     return res.status(500).json({
-
-
-
-      message:
-
-
-
-        "Error cargando pagos pendientes",
-
-
+      message: "Error cargando pagos pendientes",
 
       error: error.message,
-
-
-
     });
-
-
-
   }
-
-
-
 };
 
-
-
-
-
-
 // ======================================================
-
-
 
 // APROBAR PAGO POR COMPROBANTE
 
-
-
 // ======================================================
 
-
-
-
-
-
-
 exports.aprobarPago = async (req, res) => {
-
-
-
   try {
-
-
-
     const { id } = req.params;
-
-
-
-
-
-
 
     // Buscar el intento que se quiere aprobar
 
-
-
     const pagoRows = await query(
-
-
-
       `
 
 
@@ -2298,92 +1245,28 @@ exports.aprobarPago = async (req, res) => {
 
       `,
 
-
-
-      [id]
-
-
-
+      [id],
     );
 
-
-
-
-
-
-
     if (!pagoRows.length) {
-
-
-
       return res.status(404).json({
-
-
-
         message: "Pago no encontrado",
-
-
-
       });
-
-
-
     }
-
-
-
-
-
-
 
     const pago = pagoRows[0];
 
-
-
-
-
-
-
     // Solo se puede aprobar un intento pendiente
 
-
-
     if (pago.estado !== "pendiente") {
-
-
-
       return res.status(400).json({
-
-
-
-        message:
-
-
-
-          "Solo se pueden aprobar pagos pendientes",
-
-
-
+        message: "Solo se pueden aprobar pagos pendientes",
       });
-
-
-
     }
-
-
-
-
-
-
 
     // Buscar si esa reserva ya tiene otro pago aprobado
 
-
-
     const pagosAprobadosRows = await query(
-
-
-
       `
 
 
@@ -2414,56 +1297,19 @@ exports.aprobarPago = async (req, res) => {
 
       `,
 
-
-
-      [pago.id_reserva, id]
-
-
-
+      [pago.id_reserva, id],
     );
 
-
-
-
-
-
-
     if (pagosAprobadosRows.length > 0) {
-
-
-
       return res.status(400).json({
-
-
-
         message:
-
-
-
           "Esta reserva ya tiene un pago aprobado. No se puede aprobar otro intento.",
-
-
-
       });
-
-
-
     }
-
-
-
-
-
-
 
     // Aprobar únicamente si sigue pendiente
 
-
-
     const resultado = await query(
-
-
-
       `
 
 
@@ -2498,56 +1344,18 @@ exports.aprobarPago = async (req, res) => {
 
       `,
 
-
-
-      [req.user.id_usuario, id]
-
-
-
+      [req.user.id_usuario, id],
     );
 
-
-
-
-
-
-
     if (!resultado.affectedRows) {
-
-
-
       return res.status(400).json({
-
-
-
-        message:
-
-
-
-          "El pago ya no está pendiente o no pudo ser aprobado",
-
-
-
+        message: "El pago ya no está pendiente o no pudo ser aprobado",
       });
-
-
-
     }
-
-
-
-
-
-
 
     // Confirmar la reserva
 
-
-
     await query(
-
-
-
       `
 
 
@@ -2574,244 +1382,64 @@ exports.aprobarPago = async (req, res) => {
 
       `,
 
-
-
-      [pago.id_reserva]
-
-
-
+      [pago.id_reserva],
     );
 
-
-
-
-
-
-
     return res.json({
-
-
-
-      message:
-
-
-
-        "Pago aprobado y reserva confirmada correctamente",
-
-
+      message: "Pago aprobado y reserva confirmada correctamente",
 
       id_pago: pago.id_pago,
 
-
-
       id_reserva: pago.id_reserva,
-
-
-
     });
-
-
-
   } catch (error) {
-
-
-
     console.error(
-
-
-
       "aprobarPago error:",
 
-
-
-      error
-
-
-
+      error,
     );
 
-
-
-
-
-
-
     return res.status(500).json({
-
-
-
       message: "Error aprobando pago",
 
-
-
       error: error.message,
-
-
-
     });
-
-
-
   }
-
-
-
 };
 
-
-
-
-
-
-
 // ======================================================
-
-
 
 // RECHAZAR PAGO POR COMPROBANTE
 
-
-
 // ======================================================
 
-
-
-
-
-
-
 exports.rechazarPago = async (req, res) => {
-
-
-
   try {
-
-
-
     const { id } = req.params;
 
+    const motivoRechazo = String(req.body?.motivo_rechazo || "").trim();
 
-
-
-
-
-
-    const motivoRechazo = String(
-
-
-
-      req.body?.motivo_rechazo || ""
-
-
-
-    ).trim();
-
-
-
-
-
-
-
-    const idAdmin =
-
-
-
-      req.user.id_usuario;
-
-
-
-
-
-
+    const idAdmin = req.user.id_usuario;
 
     if (!motivoRechazo) {
-
-
-
       return res.status(400).json({
-
-
-
-        message:
-
-
-
-          "Debes indicar el motivo del rechazo",
-
-
-
+        message: "Debes indicar el motivo del rechazo",
       });
-
-
-
     }
-
-
-
-
-
-
 
     if (motivoRechazo.length < 5) {
-
-
-
       return res.status(400).json({
-
-
-
-        message:
-
-
-
-          "El motivo del rechazo debe tener al menos 5 caracteres",
-
-
-
+        message: "El motivo del rechazo debe tener al menos 5 caracteres",
       });
-
-
-
     }
-
-
-
-
-
-
 
     if (motivoRechazo.length > 500) {
-
-
-
       return res.status(400).json({
-
-
-
-        message:
-
-
-
-          "El motivo del rechazo no puede superar los 500 caracteres",
-
-
-
+        message: "El motivo del rechazo no puede superar los 500 caracteres",
       });
-
-
-
     }
 
-
-
-
-
-
-
     const pagoRows = await query(
-
-
-
       `
 
 
@@ -2890,84 +1518,24 @@ exports.rechazarPago = async (req, res) => {
 
       `,
 
-
-
-      [id]
-
-
-
+      [id],
     );
 
-
-
-
-
-
-
     if (!pagoRows.length) {
-
-
-
       return res.status(404).json({
-
-
-
         message: "Pago no encontrado",
-
-
-
       });
-
-
-
     }
-
-
-
-
-
-
 
     const pago = pagoRows[0];
 
-
-
-
-
-
-
     if (pago.estado !== "pendiente") {
-
-
-
       return res.status(400).json({
-
-
-
-        message:
-
-
-
-          "Solo se pueden rechazar pagos pendientes",
-
-
-
+        message: "Solo se pueden rechazar pagos pendientes",
       });
-
-
-
     }
 
-
-
-
-
-
-
     await query(
-
-
-
       `
 
 
@@ -2998,40 +1566,10 @@ exports.rechazarPago = async (req, res) => {
 
       `,
 
-
-
-      [
-
-
-
-        motivoRechazo,
-
-
-
-        idAdmin,
-
-
-
-        id,
-
-
-
-      ]
-
-
-
+      [motivoRechazo, idAdmin, id],
     );
 
-
-
-
-
-
-
     await query(
-
-
-
       `
 
 
@@ -3058,75 +1596,21 @@ exports.rechazarPago = async (req, res) => {
 
       `,
 
-
-
-      [pago.id_reserva]
-
-
-
+      [pago.id_reserva],
     );
 
-
-
-
-
-
-
     try {
-
-
-
       if (pago.usuario_correo) {
-
-
-
-        const transporter =
-
-
-
-          getMailTransporter();
-
-
-
-
-
-
+        const transporter = getMailTransporter();
 
         await transporter.sendMail({
-
-
-
-          from: `"Mi Cancha" <${process.env.SMTP_FROM ||
-
-
-
-            process.env.SMTP_USER
-
-
-
-            }>`,
-
-
+          from: `"Mi Cancha" <${
+            process.env.SMTP_FROM || process.env.SMTP_USER
+          }>`,
 
           to: pago.usuario_correo,
 
-
-
-
-
-
-
-          subject:
-
-
-
-            "Comprobante de pago rechazado - MiCancha",
-
-
-
-
-
-
+          subject: "Comprobante de pago rechazado - MiCancha",
 
           html: `
 
@@ -3168,15 +1652,7 @@ exports.rechazarPago = async (req, res) => {
 
 
 
-                Hola ${pago.usuario_nombre ||
-
-
-
-            "usuario"
-
-
-
-            },
+                Hola ${pago.usuario_nombre || "usuario"},
 
 
 
@@ -3321,169 +1797,52 @@ exports.rechazarPago = async (req, res) => {
 
 
           `,
-
-
-
         });
-
-
-
       }
-
-
-
     } catch (mailError) {
-
-
-
       console.error(
-
-
-
         "Error enviando correo de rechazo de comprobante:",
 
-
-
-        mailError
-
-
-
+        mailError,
       );
-
-
-
     }
 
-
-
-
-
-
-
     return res.json({
-
-
-
-      message:
-
-
-
-        "Pago rechazado correctamente",
-
-
+      message: "Pago rechazado correctamente",
 
       id_pago: pago.id_pago,
 
-
-
       id_reserva: pago.id_reserva,
 
-
-
-      motivo_rechazo:
-
-
-
-        motivoRechazo,
-
-
-
+      motivo_rechazo: motivoRechazo,
     });
-
-
-
   } catch (error) {
-
-
-
     console.error(
-
-
-
       "rechazarPago error:",
 
-
-
-      error
-
-
-
+      error,
     );
 
-
-
-
-
-
-
     return res.status(500).json({
-
-
-
-      message:
-
-
-
-        "Error rechazando pago",
-
-
+      message: "Error rechazando pago",
 
       error: error.message,
-
-
-
     });
-
-
-
   }
-
-
-
 };
 
-
-
-
-
-
-
 // ======================================================
-
-
 
 // BLOQUEOS
 
-
-
 // ======================================================
 
-
-
-
-
-
-
 exports.getBloqueosHorarios = async (
-
-
-
   req,
 
-
-
-  res
-
-
-
+  res,
 ) => {
-
-
-
   try {
-
-
-
     const rows = await query(`
 
 
@@ -3542,780 +1901,142 @@ exports.getBloqueosHorarios = async (
 
     `);
 
-
-
-
-
-
-
     return res.json(
-
-
-
       rows.map((row) => ({
+        id_bloqueo: row.id_bloqueo,
 
+        fecha: row.fecha,
 
+        hora_inicio: row.hora_inicio
+          ? String(row.hora_inicio).slice(0, 5)
+          : null,
 
-        id_bloqueo:
+        hora_fin: row.hora_fin ? String(row.hora_fin).slice(0, 5) : null,
 
+        motivo: row.motivo || "",
 
+        estado: row.estado || "activo",
 
-          row.id_bloqueo,
-
-
-
-
-
-
-
-        fecha:
-
-
-
-          row.fecha,
-
-
-
-
-
-
-
-        hora_inicio:
-
-
-
-          row.hora_inicio
-
-
-
-            ? String(
-
-
-
-              row.hora_inicio
-
-
-
-            ).slice(0, 5)
-
-
-
-            : null,
-
-
-
-
-
-
-
-        hora_fin:
-
-
-
-          row.hora_fin
-
-
-
-            ? String(
-
-
-
-              row.hora_fin
-
-
-
-            ).slice(0, 5)
-
-
-
-            : null,
-
-
-
-
-
-
-
-        motivo:
-
-
-
-          row.motivo || "",
-
-
-
-
-
-
-
-        estado:
-
-
-
-          row.estado || "activo",
-
-
-
-
-
-
-
-        created_at:
-
-
-
-          row.created_at,
-
-
-
-      }))
-
-
-
+        created_at: row.created_at,
+      })),
     );
-
-
-
   } catch (error) {
-
-
-
     console.error(
-
-
-
       "getBloqueosHorarios error:",
 
-
-
-      error
-
-
-
+      error,
     );
 
-
-
-
-
-
-
     return res.status(500).json({
-
-
-
-      message:
-
-
-
-        "Error cargando bloqueos",
-
-
+      message: "Error cargando bloqueos",
 
       error: error.message,
-
-
-
     });
-
-
-
   }
-
-
-
 };
 
-
-
-
-
-
-
-exports.createBloqueoHorario = async (
-
-
-
-  req,
-
-
-
-  res
-
-
-
-) => {
-
-
-
+exports.createBloqueoHorario = async (req, res) => {
   try {
+    const { fecha, hora_inicio, hora_fin, motivo, bloquear_dia_completo } =
+      req.body;
 
-
-
-    const {
-
-
-
-      fecha,
-
-
-
-      hora_inicio,
-
-
-
-      hora_fin,
-
-
-
-      motivo,
-
-
-
-      bloquear_dia_completo,
-
-
-
-    } = req.body;
-
-
-
-
-
-
+    const idAdminCreador = req.user.id_usuario;
 
     if (!fecha) {
-
-
-
       return res.status(400).json({
-
-
-
-        message:
-
-
-
-          "La fecha es obligatoria",
-
-
-
+        message: "La fecha es obligatoria",
       });
-
-
-
     }
-
-
-
-
-
-
 
     const diaCompleto =
-
-
-
-      Number(
-
-
-
-        bloquear_dia_completo
-
-
-
-      ) === 1 ||
-
-
-
-      bloquear_dia_completo ===
-
-
-
-      true;
-
-
-
-
-
-
+      Number(bloquear_dia_completo) === 1 || bloquear_dia_completo === true;
 
     let horaInicioFinal = null;
-
-
-
     let horaFinFinal = null;
 
-
-
-
-
-
-
     if (diaCompleto) {
-
-
-
-      horaInicioFinal =
-
-
-
-        "00:00:00";
-
-
-
-
-
-
-
-      horaFinFinal =
-
-
-
-        "23:59:59";
-
-
-
+      horaInicioFinal = "00:00:00";
+      horaFinFinal = "23:59:59";
     } else {
-
-
-
-      if (
-
-
-
-        !hora_inicio ||
-
-
-
-        !hora_fin
-
-
-
-      ) {
-
-
-
+      if (!hora_inicio || !hora_fin) {
         return res.status(400).json({
-
-
-
-          message:
-
-
-
-            "Debes enviar hora_inicio y hora_fin o marcar día completo",
-
-
-
+          message: "Debes enviar hora_inicio y hora_fin o marcar día completo",
         });
-
-
-
       }
 
+      horaInicioFinal = `${hora_inicio}:00`;
+      horaFinFinal = `${hora_fin}:00`;
 
-
-
-
-
-
-      horaInicioFinal =
-
-
-
-        `${hora_inicio}:00`;
-
-
-
-
-
-
-
-      horaFinFinal =
-
-
-
-        `${hora_fin}:00`;
-
-
-
-
-
-
-
-      if (
-
-
-
-        horaInicioFinal >=
-
-
-
-        horaFinFinal
-
-
-
-      ) {
-
-
-
+      if (horaInicioFinal >= horaFinFinal) {
         return res.status(400).json({
-
-
-
-          message:
-
-
-
-            "La hora final debe ser mayor que la hora inicial",
-
-
-
+          message: "La hora final debe ser mayor que la hora inicial",
         });
-
-
-
       }
-
-
-
     }
-
-
-
-
-
-
 
     const conflicto = await query(
-
-
-
       `
-
-
-
       SELECT id_bloqueo
-
-
-
       FROM bloqueo_horario
-
-
-
       WHERE fecha = ?
-
-
-
         AND estado = 'activo'
-
-
-
-        AND (
-
-
-
-          ? < hora_fin
-
-
-
-          AND ? > hora_inicio
-
-
-
-        )
-
-
-
+        AND ? < hora_fin
+        AND ? > hora_inicio
       LIMIT 1
-
-
-
       `,
-
-
-
-      [
-
-
-
-        fecha,
-
-
-
-        horaInicioFinal,
-
-
-
-        horaFinFinal,
-
-
-
-      ]
-
-
-
+      [fecha, horaInicioFinal, horaFinFinal],
     );
-
-
-
-
-
-
 
     if (conflicto.length > 0) {
-
-
-
       return res.status(400).json({
-
-
-
-        message:
-
-
-
-          "Ya existe un bloqueo activo que se cruza con ese horario",
-
-
-
+        message: "Ya existe un bloqueo activo que se cruza con ese horario",
       });
-
-
-
     }
 
-
-
-
-
-
-
     const result = await query(
-
-
-
       `
-
-
-
       INSERT INTO bloqueo_horario (
-
-
-
         fecha,
-
-
-
         hora_inicio,
-
-
-
         hora_fin,
-
-
-
         motivo,
-
-
-
         estado,
-
-
-
-        created_at
-
-
-
+        created_at,
+        id_admin_creador
       )
-
-
-
-      VALUES (
-
-
-
-        ?,
-
-
-
-        ?,
-
-
-
-        ?,
-
-
-
-        ?,
-
-
-
-        'activo',
-
-
-
-        NOW()
-
-
-
-      )
-
-
-
+      VALUES (?, ?, ?, ?, 'activo', NOW(), ?)
       `,
-
-
-
       [
-
-
-
         fecha,
-
-
-
         horaInicioFinal,
-
-
-
         horaFinFinal,
-
-
-
-        motivo ||
-
-
-
-        "Bloqueo administrativo",
-
-
-
-      ]
-
-
-
+        motivo || "Bloqueo administrativo",
+        idAdminCreador,
+      ],
     );
-
-
-
-
-
-
 
     return res.status(201).json({
-
-
-
-      message:
-
-
-
-        "Bloqueo creado correctamente",
-
-
-
-      id_bloqueo:
-
-
-
-        result.insertId,
-
-
-
+      message: "Bloqueo creado correctamente",
+      id_bloqueo: result.insertId,
     });
-
-
-
   } catch (error) {
-
-
-
-    console.error(
-
-
-
-      "createBloqueoHorario error:",
-
-
-
-      error
-
-
-
-    );
-
-
-
-
-
-
+    console.error("createBloqueoHorario error:", error);
 
     return res.status(500).json({
-
-
-
-      message:
-
-
-
-        "Error creando bloqueo",
-
-
-
-      error: error.message,
-
-
-
+      message: "Error creando bloqueo",
     });
-
-
-
   }
-
-
-
 };
 
-
-
-
-
-
-
 exports.cancelarBloqueoHorario = async (
-
-
-
   req,
 
-
-
-  res
-
-
-
+  res,
 ) => {
-
-
-
   try {
-
-
-
     const { id } = req.params;
 
-
-
-
-
-
-
     const bloqueo = await query(
-
-
-
       `
 
 
@@ -4346,92 +2067,22 @@ exports.cancelarBloqueoHorario = async (
 
       `,
 
-
-
-      [id]
-
-
-
+      [id],
     );
 
-
-
-
-
-
-
     if (!bloqueo.length) {
-
-
-
       return res.status(404).json({
-
-
-
-        message:
-
-
-
-          "Bloqueo no encontrado",
-
-
-
+        message: "Bloqueo no encontrado",
       });
-
-
-
     }
 
-
-
-
-
-
-
-    if (
-
-
-
-      bloqueo[0].estado ===
-
-
-
-      "cancelado"
-
-
-
-    ) {
-
-
-
+    if (bloqueo[0].estado === "cancelado") {
       return res.status(400).json({
-
-
-
-        message:
-
-
-
-          "Ese bloqueo ya está cancelado",
-
-
-
+        message: "Ese bloqueo ya está cancelado",
       });
-
-
-
     }
-
-
-
-
-
-
 
     await query(
-
-
-
       `
 
 
@@ -4450,135 +2101,40 @@ exports.cancelarBloqueoHorario = async (
 
       `,
 
-
-
-      [id]
-
-
-
+      [id],
     );
-
-
-
-
-
-
 
     return res.json({
-
-
-
-      message:
-
-
-
-        "Bloqueo cancelado correctamente",
-
-
-
+      message: "Bloqueo cancelado correctamente",
     });
-
-
-
   } catch (error) {
-
-
-
     console.error(
-
-
-
       "cancelarBloqueoHorario error:",
 
-
-
-      error
-
-
-
+      error,
     );
 
-
-
-
-
-
-
     return res.status(500).json({
-
-
-
-      message:
-
-
-
-        "Error cancelando bloqueo",
-
-
+      message: "Error cancelando bloqueo",
 
       error: error.message,
-
-
-
     });
-
-
-
   }
-
-
-
 };
 
-
-
-
-
-
-
 // ======================================================
-
-
 
 // USUARIOS
 
-
-
 // ======================================================
 
-
-
-
-
-
-
 exports.getUsuarios = async (
-
-
-
   req,
 
-
-
-  res
-
-
-
+  res,
 ) => {
-
-
-
   try {
-
-
-
     const { q } = req.query;
-
-
-
-
-
-
 
     let sql = `
 
@@ -4670,24 +2226,9 @@ exports.getUsuarios = async (
 
     `;
 
-
-
-
-
-
-
     const params = [];
 
-
-
-
-
-
-
     if (q) {
-
-
-
       sql += `
 
 
@@ -4714,47 +2255,16 @@ exports.getUsuarios = async (
 
       `;
 
-
-
-
-
-
-
       const term = `%${q}%`;
 
-
-
-
-
-
-
       params.push(
-
-
+        term,
 
         term,
 
-
-
         term,
-
-
-
-        term
-
-
-
       );
-
-
-
     }
-
-
-
-
-
-
 
     sql += `
 
@@ -4822,264 +2332,61 @@ exports.getUsuarios = async (
 
     `;
 
-
-
-
-
-
-
     const rows = await query(
-
-
-
       sql,
 
-
-
-      params
-
-
-
+      params,
     );
-
-
-
-
-
-
 
     return res.json(
-
-
-
       rows.map((u) => ({
+        id_usuario: u.id_usuario,
 
+        nombre: u.nombre,
 
+        correo: u.correo,
 
-        id_usuario:
+        telefono: u.telefono,
 
+        rol: u.rol,
 
+        activo: Number(u.activo || 0),
 
-          u.id_usuario,
+        total_reservas: Number(u.total_reservas || 0),
 
-
-
-
-
-
-
-        nombre:
-
-
-
-          u.nombre,
-
-
-
-
-
-
-
-        correo:
-
-
-
-          u.correo,
-
-
-
-
-
-
-
-        telefono:
-
-
-
-          u.telefono,
-
-
-
-
-
-
-
-        rol:
-
-
-
-          u.rol,
-
-
-
-
-
-
-
-        activo:
-
-
-
-          Number(u.activo || 0),
-
-
-
-
-
-
-
-        total_reservas:
-
-
-
-          Number(
-
-
-
-            u.total_reservas || 0
-
-
-
-          ),
-
-
-
-
-
-
-
-        estado:
-
-
-
-          Number(u.activo || 0) === 1
-
-
-
-            ? "activo"
-
-
-
-            : "bloqueado",
-
-
-
-      }))
-
-
-
+        estado: Number(u.activo || 0) === 1 ? "activo" : "bloqueado",
+      })),
     );
-
-
-
   } catch (error) {
-
-
-
     console.error(
-
-
-
       "getUsuarios error:",
 
-
-
-      error
-
-
-
+      error,
     );
 
-
-
-
-
-
-
     return res.status(500).json({
-
-
-
-      message:
-
-
-
-        "Error cargando usuarios admin",
-
-
+      message: "Error cargando usuarios admin",
 
       error: error.message,
-
-
-
     });
-
-
-
   }
-
-
-
 };
 
-
-
-
-
-
-
 exports.updateUsuario = async (
-
-
-
   req,
 
-
-
-  res
-
-
-
+  res,
 ) => {
-
-
-
   try {
-
-
-
     const { id } = req.params;
 
-
-
-
-
-
-
     const {
-
-
-
       rol,
 
-
-
       activo,
-
-
-
     } = req.body;
 
-
-
-
-
-
-
     const userRows = await query(
-
-
-
       `
 
 
@@ -5114,240 +2421,46 @@ exports.updateUsuario = async (
 
       `,
 
-
-
-      [id]
-
-
-
+      [id],
     );
 
-
-
-
-
-
-
     if (!userRows.length) {
-
-
-
       return res.status(404).json({
-
-
-
-        message:
-
-
-
-          "Usuario no encontrado",
-
-
-
+        message: "Usuario no encontrado",
       });
-
-
-
     }
-
-
-
-
-
-
 
     const updates = [];
 
-
-
     const params = [];
 
-
-
-
-
-
-
-    if (
-
-
-
-      typeof rol !==
-
-
-
-      "undefined"
-
-
-
-    ) {
-
-
-
-      if (
-
-
-
-        ![
-
-
-
-          "usuario",
-
-
-
-          "admin",
-
-
-
-        ].includes(rol)
-
-
-
-      ) {
-
-
-
+    if (typeof rol !== "undefined") {
+      if (!["usuario", "admin"].includes(rol)) {
         return res.status(400).json({
-
-
-
-          message:
-
-
-
-            "Rol inválido",
-
-
-
+          message: "Rol inválido",
         });
-
-
-
       }
-
-
-
-
-
-
 
       updates.push("rol = ?");
 
-
-
       params.push(rol);
-
-
-
     }
 
+    if (typeof activo !== "undefined") {
+      updates.push("activo = ?");
 
-
-
-
-
-
-    if (
-
-
-
-      typeof activo !==
-
-
-
-      "undefined"
-
-
-
-    ) {
-
-
-
-      updates.push(
-
-
-
-        "activo = ?"
-
-
-
-      );
-
-
-
-
-
-
-
-      params.push(
-
-
-
-        Number(activo) === 1
-
-
-
-          ? 1
-
-
-
-          : 0
-
-
-
-      );
-
-
-
+      params.push(Number(activo) === 1 ? 1 : 0);
     }
-
-
-
-
-
-
 
     if (!updates.length) {
-
-
-
       return res.status(400).json({
-
-
-
-        message:
-
-
-
-          "No hay datos para actualizar",
-
-
-
+        message: "No hay datos para actualizar",
       });
-
-
-
     }
-
-
-
-
-
-
 
     params.push(id);
 
-
-
-
-
-
-
     const result = await query(
-
-
-
       `
 
 
@@ -5366,156 +2479,45 @@ exports.updateUsuario = async (
 
       `,
 
-
-
-      params
-
-
-
+      params,
     );
-
-
-
-
-
-
 
     if (!result.affectedRows) {
-
-
-
       return res.status(404).json({
-
-
-
-        message:
-
-
-
-          "Usuario no encontrado",
-
-
-
+        message: "Usuario no encontrado",
       });
-
-
-
     }
 
-
-
-
-
-
-
     return res.json({
-
-
-
-      message:
-
-
-
-        "Usuario actualizado",
-
-
-
+      message: "Usuario actualizado",
     });
-
-
-
   } catch (error) {
-
-
-
     console.error(
-
-
-
       "updateUsuario error:",
 
-
-
-      error
-
-
-
+      error,
     );
 
-
-
-
-
-
-
     return res.status(500).json({
-
-
-
-      message:
-
-
-
-        "Error actualizando usuario",
-
-
+      message: "Error actualizando usuario",
 
       error: error.message,
-
-
-
     });
-
-
-
   }
-
-
-
 };
 
-
-
-
-
-
-
 // ======================================================
-
-
 
 // ADMINISTRADORES
 
-
-
 // ======================================================
 
-
-
-
-
-
-
 exports.getAdministradores = async (
-
-
-
   req,
 
-
-
-  res
-
-
-
+  res,
 ) => {
-
-
-
   try {
-
-
-
     const rows = await query(`
 
 
@@ -5562,158 +2564,42 @@ exports.getAdministradores = async (
 
     `);
 
-
-
-
-
-
-
     return res.json(rows);
-
-
-
   } catch (error) {
-
-
-
     console.error(
-
-
-
       "getAdministradores error:",
 
-
-
-      error
-
-
-
+      error,
     );
 
-
-
-
-
-
-
     return res.status(500).json({
-
-
-
-      message:
-
-
-
-        "Error cargando administradores",
-
-
+      message: "Error cargando administradores",
 
       error: error.message,
-
-
-
     });
-
-
-
   }
-
-
-
 };
 
-
-
-
-
-
-
 exports.createAdministrador = async (
-
-
-
   req,
 
-
-
-  res
-
-
-
+  res,
 ) => {
-
-
-
   try {
-
-
-
     const {
-
-
-
       nombre,
-
-
 
       correo,
 
-
-
       telefono,
 
-
-
       password,
-
-
-
     } = req.body;
 
-
-
-
-
-
-
-    if (
-
-
-
-      !nombre ||
-
-
-
-      !correo ||
-
-
-
-      !password
-
-
-
-    ) {
-
-
-
+    if (!nombre || !correo || !password) {
       return res.status(400).json({
-
-
-
-        message:
-
-
-
-          "Nombre, correo y password son obligatorios",
-
-
-
-
-
+        message: "Nombre, correo y password son obligatorios",
       });
-
-
-
     }
 
     const errorPassword = validarPassword(password);
@@ -5724,12 +2610,7 @@ exports.createAdministrador = async (
       });
     }
 
-
-
     const existing = await query(
-
-
-
       `
 
 
@@ -5752,76 +2633,22 @@ exports.createAdministrador = async (
 
       `,
 
-
-
-      [correo]
-
-
-
+      [correo],
     );
 
-
-
-
-
-
-
     if (existing.length) {
-
-
-
       return res.status(400).json({
-
-
-
-        message:
-
-
-
-          "Ya existe un usuario con ese correo",
-
-
-
+        message: "Ya existe un usuario con ese correo",
       });
-
-
-
     }
 
+    const hashedPassword = await bcrypt.hash(
+      password,
 
-
-
-
-
-
-    const hashedPassword =
-
-
-
-      await bcrypt.hash(
-
-
-
-        password,
-
-
-
-        10
-
-
-
-      );
-
-
-
-
-
-
+      10,
+    );
 
     const result = await query(
-
-
-
       `
 
 
@@ -5892,136 +2719,37 @@ exports.createAdministrador = async (
 
       `,
 
-
-
-      [
-
-
-
-        nombre,
-
-
-
-        correo,
-
-
-
-        telefono || null,
-
-
-
-        hashedPassword,
-
-
-
-      ]
-
-
-
+      [nombre, correo, telefono || null, hashedPassword],
     );
-
-
-
-
-
-
 
     return res.status(201).json({
+      message: "Administrador creado correctamente",
 
-
-
-      message:
-
-
-
-        "Administrador creado correctamente",
-
-
-
-      id_usuario:
-
-
-
-        result.insertId,
-
-
-
+      id_usuario: result.insertId,
     });
-
-
-
   } catch (error) {
-
-
-
     console.error(
-
-
-
       "createAdministrador error:",
 
-
-
-      error
-
-
-
+      error,
     );
 
-
-
-
-
-
-
     return res.status(500).json({
-
-
-
-      message:
-
-
-
-        "Error creando administrador",
-
-
+      message: "Error creando administrador",
 
       error: error.message,
-
-
-
     });
-
-
-
   }
-
-
-
 };
 
-
-
-
-
-
-
 // ======================================================
-
-
 
 // REPORTES
 
-
-
 // ======================================================
 
-exports.getReportesResumen = async (
-  req,
-  res
-) => {
+exports.getReportesResumen = async (req, res) => {
   try {
-
     // ======================================================
     // CONSULTAS DEL REPORTE EN PARALELO
     // ======================================================
@@ -6039,7 +2767,6 @@ exports.getReportesResumen = async (
       totalPagosRows,
       pagosAprobadosRows,
     ] = await Promise.all([
-
       // RESERVAS POR MES
       reportQuery(`
         SELECT
@@ -6245,9 +2972,7 @@ exports.getReportesResumen = async (
           'pagado_presencial'
         )
       `),
-
     ]);
-
 
     // ======================================================
     // MESES
@@ -6272,238 +2997,127 @@ exports.getReportesResumen = async (
     // RESERVAS MENSUALES
     // ======================================================
 
-    const reservasPorMes =
-      meses.map(
-        (label, index) => {
-          const mes =
-            index + 1;
+    const reservasPorMes = meses.map((label, index) => {
+      const mes = index + 1;
 
-          const found =
-            reservasPorMesRows.find(
-              (r) =>
-                Number(r.mes) ===
-                mes
-            );
+      const found = reservasPorMesRows.find((r) => Number(r.mes) === mes);
 
-          return {
-            mes: label,
+      return {
+        mes: label,
 
-            total: Number(
-              found?.total || 0
-            ),
-          };
-        }
-      );
+        total: Number(found?.total || 0),
+      };
+    });
 
     // ======================================================
     // INGRESOS + DEVOLUCIONES + NETO POR MES
     // ======================================================
 
-    const ingresosMensuales =
-      meses.map(
-        (label, index) => {
-          const mes =
-            index + 1;
+    const ingresosMensuales = meses.map((label, index) => {
+      const mes = index + 1;
 
-          const ingreso =
-            ingresosMensualesRows.find(
-              (r) =>
-                Number(r.mes) ===
-                mes
-            );
+      const ingreso = ingresosMensualesRows.find((r) => Number(r.mes) === mes);
 
-          const devolucion =
-            devolucionesMensualesRows.find(
-              (r) =>
-                Number(r.mes) ===
-                mes
-            );
-
-          const presencial =
-            Number(
-              ingreso?.presencial ||
-              0
-            );
-
-          const comprobante =
-            Number(
-              ingreso?.comprobante ||
-              0
-            );
-
-          const total =
-            Number(
-              ingreso?.total || 0
-            );
-
-          const devoluciones =
-            Number(
-              devolucion?.total || 0
-            );
-
-          const neto =
-            total -
-            devoluciones;
-
-          return {
-            mes: label,
-
-            presencial,
-
-            comprobante,
-
-            total,
-
-            devoluciones,
-
-            neto,
-          };
-        }
+      const devolucion = devolucionesMensualesRows.find(
+        (r) => Number(r.mes) === mes,
       );
+
+      const presencial = Number(ingreso?.presencial || 0);
+
+      const comprobante = Number(ingreso?.comprobante || 0);
+
+      const total = Number(ingreso?.total || 0);
+
+      const devoluciones = Number(devolucion?.total || 0);
+
+      const neto = total - devoluciones;
+
+      return {
+        mes: label,
+
+        presencial,
+
+        comprobante,
+
+        total,
+
+        devoluciones,
+
+        neto,
+      };
+    });
 
     // ======================================================
     // HORARIOS
     // ======================================================
 
-    const horariosMasDemandados =
-      horariosRows.map((r) => ({
-        hora: r.hora_inicio
-          ? String(
-            r.hora_inicio
-          ).slice(0, 5)
-          : "-",
+    const horariosMasDemandados = horariosRows.map((r) => ({
+      hora: r.hora_inicio ? String(r.hora_inicio).slice(0, 5) : "-",
 
-        total: Number(
-          r.total || 0
-        ),
-      }));
+      total: Number(r.total || 0),
+    }));
 
     // ======================================================
     // USUARIOS
     // ======================================================
 
-    const usuariosMasFrecuentes =
-      usuariosFrecuentesRows.map(
-        (u) => ({
-          id_usuario:
-            u.id_usuario,
+    const usuariosMasFrecuentes = usuariosFrecuentesRows.map((u) => ({
+      id_usuario: u.id_usuario,
 
-          nombre:
-            u.nombre,
+      nombre: u.nombre,
 
-          total:
-            Number(
-              u.total || 0
-            ),
-        })
-      );
+      total: Number(u.total || 0),
+    }));
 
     // ======================================================
     // ESTADÍSTICAS
     // ======================================================
 
-    const totalReservas =
-      Number(
-        totalReservasRows[0]
-          ?.total || 0
-      );
+    const totalReservas = Number(totalReservasRows[0]?.total || 0);
 
-    const totalCanceladas =
-      Number(
-        totalCanceladasRows[0]
-          ?.total || 0
-      );
+    const totalCanceladas = Number(totalCanceladasRows[0]?.total || 0);
 
-    const totalPagos =
-      Number(
-        totalPagosRows[0]
-          ?.total || 0
-      );
+    const totalPagos = Number(totalPagosRows[0]?.total || 0);
 
-    const pagosAprobados =
-      Number(
-        pagosAprobadosRows[0]
-          ?.total || 0
-      );
+    const pagosAprobados = Number(pagosAprobadosRows[0]?.total || 0);
 
     const ocupacionPromedio =
       totalReservas > 0
-        ? Math.round(
-          (
-            (totalReservas -
-              totalCanceladas) /
-            totalReservas
-          ) * 100
-        )
+        ? Math.round(((totalReservas - totalCanceladas) / totalReservas) * 100)
         : 0;
 
     const cancelaciones =
       totalReservas > 0
-        ? Math.round(
-          (
-            totalCanceladas /
-            totalReservas
-          ) * 100
-        )
+        ? Math.round((totalCanceladas / totalReservas) * 100)
         : 0;
 
     const pagosAprobadosPct =
-      totalPagos > 0
-        ? Math.round(
-          (
-            pagosAprobados /
-            totalPagos
-          ) * 100
-        )
-        : 0;
+      totalPagos > 0 ? Math.round((pagosAprobados / totalPagos) * 100) : 0;
 
     // ======================================================
     // RESUMEN ECONÓMICO ANUAL
     // ======================================================
 
-    const presencialAnual =
-      Number(
-        ingresosAnualesRows[0]
-          ?.presencial || 0
-      );
+    const presencialAnual = Number(ingresosAnualesRows[0]?.presencial || 0);
 
-    const comprobanteAnual =
-      Number(
-        ingresosAnualesRows[0]
-          ?.comprobante || 0
-      );
+    const comprobanteAnual = Number(ingresosAnualesRows[0]?.comprobante || 0);
 
-    const totalBrutoAnual =
-      Number(
-        ingresosAnualesRows[0]
-          ?.total || 0
-      );
+    const totalBrutoAnual = Number(ingresosAnualesRows[0]?.total || 0);
 
-    const devolucionesAnuales =
-      Number(
-        devolucionesAnualesRows[0]
-          ?.total || 0
-      );
+    const devolucionesAnuales = Number(devolucionesAnualesRows[0]?.total || 0);
 
-    const netoAnual =
-      totalBrutoAnual -
-      devolucionesAnuales;
+    const netoAnual = totalBrutoAnual - devolucionesAnuales;
 
     const ingresosAnuales = {
-      presencial:
-        presencialAnual,
+      presencial: presencialAnual,
 
-      comprobante:
-        comprobanteAnual,
+      comprobante: comprobanteAnual,
 
-      total:
-        totalBrutoAnual,
+      total: totalBrutoAnual,
 
-      devoluciones:
-        devolucionesAnuales,
+      devoluciones: devolucionesAnuales,
 
-      neto:
-        netoAnual,
+      neto: netoAnual,
     };
 
     // ======================================================
@@ -6526,66 +3140,34 @@ exports.getReportesResumen = async (
 
         cancelaciones,
 
-        pagosATiempo:
-          pagosAprobadosPct,
+        pagosATiempo: pagosAprobadosPct,
 
         satisfaccion: 4.6,
       },
     });
   } catch (error) {
-    console.error(
-      "getReportesResumen error:",
-      error
-    );
+    console.error("getReportesResumen error:", error);
 
     return res.status(500).json({
-      message:
-        "Error cargando reportes",
+      message: "Error cargando reportes",
 
-      error:
-        error.message,
+      error: error.message,
     });
   }
 };
 
-
-
 // ======================================================
-
-
 
 // CONFIGURACION
 
-
-
 // ======================================================
 
-
-
-
-
-
-
 exports.getConfiguracion = async (
-
-
-
   req,
 
-
-
-  res
-
-
-
+  res,
 ) => {
-
-
-
   try {
-
-
-
     const admins = await query(`
 
 
@@ -6632,17 +3214,7 @@ exports.getConfiguracion = async (
 
     `);
 
-
-
-
-
-
-
-    const configRows =
-
-
-
-      await query(`
+    const configRows = await query(`
 
 
 
@@ -6692,28 +3264,9 @@ exports.getConfiguracion = async (
 
       `);
 
-
-
-
-
-
-
-    let config =
-
-
-
-      configRows[0] || null;
-
-
-
-
-
-
+    let config = configRows[0] || null;
 
     if (!config) {
-
-
-
       await query(`
 
 
@@ -6812,17 +3365,7 @@ exports.getConfiguracion = async (
 
       `);
 
-
-
-
-
-
-
-      const newRows =
-
-
-
-        await query(`
+      const newRows = await query(`
 
 
 
@@ -6872,369 +3415,76 @@ exports.getConfiguracion = async (
 
         `);
 
-
-
-
-
-
-
       config = newRows[0];
-
-
-
     }
-
-
-
-
-
-
 
     let diasFuncionamiento = [];
 
-
-
-
-
-
-
     try {
-
-
-
-      if (
-
-
-
-        Array.isArray(
-
-
-
-          config?.dias_funcionamiento
-
-
-
-        )
-
-
-
-      ) {
-
-
-
-        diasFuncionamiento =
-
-
-
-          config.dias_funcionamiento;
-
-
-
-      } else if (
-
-
-
-        typeof config
-
-
-
-          ?.dias_funcionamiento ===
-
-
-
-        "string"
-
-
-
-      ) {
-
-
-
-        diasFuncionamiento =
-
-
-
-          JSON.parse(
-
-
-
-            config.dias_funcionamiento ||
-
-
-
-            "[]"
-
-
-
-          );
-
-
-
+      if (Array.isArray(config?.dias_funcionamiento)) {
+        diasFuncionamiento = config.dias_funcionamiento;
+      } else if (typeof config?.dias_funcionamiento === "string") {
+        diasFuncionamiento = JSON.parse(config.dias_funcionamiento || "[]");
       }
-
-
-
     } catch {
-
-
-
       diasFuncionamiento = [];
-
-
-
     }
 
-
-
-
-
-
-
     return res.json({
+      precioPorHora: Number(config?.precio_por_hora || 15000),
 
+      horaApertura: config?.hora_apertura
+        ? String(config.hora_apertura).slice(0, 5)
+        : "09:00",
 
-
-      precioPorHora: Number(
-
-
-
-        config?.precio_por_hora ||
-
-
-
-        15000
-
-
-
-      ),
-
-
-
-
-
-
-
-      horaApertura:
-
-
-
-        config?.hora_apertura
-
-
-
-          ? String(
-
-
-
-            config.hora_apertura
-
-
-
-          ).slice(0, 5)
-
-
-
-          : "09:00",
-
-
-
-
-
-
-
-      horaCierre:
-
-
-
-        config?.hora_cierre
-
-
-
-          ? String(
-
-
-
-            config.hora_cierre
-
-
-
-          ).slice(0, 5)
-
-
-
-          : "18:00",
-
-
-
-
-
-
+      horaCierre: config?.hora_cierre
+        ? String(config.hora_cierre).slice(0, 5)
+        : "18:00",
 
       diasFuncionamiento,
 
+      institucion: config?.institucion || "",
 
+      telefonoContacto: config?.telefono_contacto || "",
 
-
-
-
-
-      institucion:
-
-
-
-        config?.institucion || "",
-
-
-
-
-
-
-
-      telefonoContacto:
-
-
-
-        config?.telefono_contacto ||
-
-
-
-        "",
-
-
-
-
-
-
-
-      administradores:
-
-
-
-        admins,
-
-
-
+      administradores: admins,
     });
-
-
-
   } catch (error) {
-
-
-
     console.error(
-
-
-
       "getConfiguracion error:",
 
-
-
-      error
-
-
-
+      error,
     );
 
-
-
-
-
-
-
     return res.status(500).json({
-
-
-
-      message:
-
-
-
-        "Error cargando configuración",
-
-
+      message: "Error cargando configuración",
 
       error: error.message,
-
-
-
     });
-
-
-
   }
-
-
-
 };
 
-
-
-
-
-
-
 exports.updateConfiguracion = async (
-
-
-
   req,
 
-
-
-  res
-
-
-
+  res,
 ) => {
-
-
-
   try {
-
-
-
     const {
-
-
-
       precioPorHora,
-
-
 
       horaApertura,
 
-
-
       horaCierre,
-
-
 
       diasFuncionamiento,
 
-
-
       institucion,
 
-
-
       telefonoContacto,
-
-
-
     } = req.body;
 
-
-
-
-
-
-
-    const existingRows =
-
-
-
-      await query(`
+    const existingRows = await query(`
 
 
 
@@ -7256,124 +3506,24 @@ exports.updateConfiguracion = async (
 
       `);
 
-
-
-
-
-
-
     const payload = [
+      Number(precioPorHora || 0),
 
+      horaApertura ? `${horaApertura}:00` : "09:00:00",
 
-
-      Number(
-
-
-
-        precioPorHora || 0
-
-
-
-      ),
-
-
-
-
-
-
-
-      horaApertura
-
-
-
-        ? `${horaApertura}:00`
-
-
-
-        : "09:00:00",
-
-
-
-
-
-
-
-      horaCierre
-
-
-
-        ? `${horaCierre}:00`
-
-
-
-        : "18:00:00",
-
-
-
-
-
-
+      horaCierre ? `${horaCierre}:00` : "18:00:00",
 
       JSON.stringify(
-
-
-
-        Array.isArray(
-
-
-
-          diasFuncionamiento
-
-
-
-        )
-
-
-
-          ? diasFuncionamiento
-
-
-
-          : []
-
-
-
+        Array.isArray(diasFuncionamiento) ? diasFuncionamiento : [],
       ),
-
-
-
-
-
-
 
       institucion || "",
 
-
-
-
-
-
-
       telefonoContacto || "",
-
-
-
     ];
 
-
-
-
-
-
-
     if (!existingRows.length) {
-
-
-
       await query(
-
-
-
         `
 
 
@@ -7416,24 +3566,10 @@ exports.updateConfiguracion = async (
 
         `,
 
-
-
-        payload
-
-
-
+        payload,
       );
-
-
-
     } else {
-
-
-
       await query(
-
-
-
         `
 
 
@@ -7472,102 +3608,26 @@ exports.updateConfiguracion = async (
 
         `,
 
-
-
-        [
-
-
-
-          ...payload,
-
-
-
-          existingRows[0]
-
-
-
-            .id_configuracion,
-
-
-
-        ]
-
-
-
+        [...payload, existingRows[0].id_configuracion],
       );
-
-
-
     }
 
-
-
-
-
-
-
     return res.json({
-
-
-
-      message:
-
-
-
-        "Configuración guardada correctamente",
-
-
-
+      message: "Configuración guardada correctamente",
     });
-
-
-
   } catch (error) {
-
-
-
     console.error(
-
-
-
       "updateConfiguracion error:",
 
-
-
-      error
-
-
-
+      error,
     );
 
-
-
-
-
-
-
     return res.status(500).json({
-
-
-
-      message:
-
-
-
-        "Error guardando configuración",
-
-
+      message: "Error guardando configuración",
 
       error: error.message,
-
-
-
     });
-
-
-
   }
-
 };
 
 // ======================================================
@@ -7646,19 +3706,14 @@ exports.getDevoluciones = async (req, res) => {
 
     return res.json(devoluciones);
   } catch (error) {
-    console.error(
-      "getDevoluciones error:",
-      error
-    );
+    console.error("getDevoluciones error:", error);
 
     return res.status(500).json({
-      mensaje:
-        "Error al obtener las solicitudes de devolución",
+      mensaje: "Error al obtener las solicitudes de devolución",
       error: error.message,
     });
   }
 };
-
 
 // ======================================================
 // PASAR A REVISIÓN
@@ -7668,9 +3723,7 @@ exports.pasarDevolucionRevision = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const idAdmin =
-      req.user?.id_usuario ||
-      req.user?.id;
+    const idAdmin = req.user?.id_usuario || req.user?.id;
 
     const devoluciones = await query(
       `
@@ -7681,26 +3734,20 @@ exports.pasarDevolucionRevision = async (req, res) => {
         WHERE id_devolucion = ?
         LIMIT 1
       `,
-      [id]
+      [id],
     );
 
     if (devoluciones.length === 0) {
       return res.status(404).json({
-        mensaje:
-          "Solicitud de devolución no encontrada",
+        mensaje: "Solicitud de devolución no encontrada",
       });
     }
 
-    const devolucion =
-      devoluciones[0];
+    const devolucion = devoluciones[0];
 
-    if (
-      devolucion.estado !==
-      "solicitada"
-    ) {
+    if (devolucion.estado !== "solicitada") {
       return res.status(409).json({
-        mensaje:
-          "Solo las devoluciones solicitadas pueden pasar a revisión",
+        mensaje: "Solo las devoluciones solicitadas pueden pasar a revisión",
       });
     }
 
@@ -7714,27 +3761,21 @@ exports.pasarDevolucionRevision = async (req, res) => {
         WHERE id_devolucion = ?
           AND estado = 'solicitada'
       `,
-      [idAdmin, id]
+      [idAdmin, id],
     );
 
     return res.json({
-      mensaje:
-        "Solicitud de devolución puesta en revisión correctamente",
+      mensaje: "Solicitud de devolución puesta en revisión correctamente",
     });
   } catch (error) {
-    console.error(
-      "pasarDevolucionRevision error:",
-      error
-    );
+    console.error("pasarDevolucionRevision error:", error);
 
     return res.status(500).json({
-      mensaje:
-        "Error al pasar la devolución a revisión",
+      mensaje: "Error al pasar la devolución a revisión",
       error: error.message,
     });
   }
 };
-
 
 // ======================================================
 // APROBAR DEVOLUCIÓN
@@ -7746,15 +3787,12 @@ exports.aprobarDevolucion = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const idAdmin =
-      req.user?.id_usuario ||
-      req.user?.id;
+    const idAdmin = req.user?.id_usuario || req.user?.id;
 
     await conn.beginTransaction();
 
-    const [devoluciones] =
-      await conn.query(
-        `
+    const [devoluciones] = await conn.query(
+      `
           SELECT
             id_devolucion,
             id_reserva,
@@ -7764,32 +3802,24 @@ exports.aprobarDevolucion = async (req, res) => {
           LIMIT 1
           FOR UPDATE
         `,
-        [id]
-      );
+      [id],
+    );
 
-    if (
-      devoluciones.length === 0
-    ) {
+    if (devoluciones.length === 0) {
       await conn.rollback();
 
       return res.status(404).json({
-        mensaje:
-          "Solicitud de devolución no encontrada",
+        mensaje: "Solicitud de devolución no encontrada",
       });
     }
 
-    const devolucion =
-      devoluciones[0];
+    const devolucion = devoluciones[0];
 
-    if (
-      devolucion.estado !==
-      "en_revision"
-    ) {
+    if (devolucion.estado !== "en_revision") {
       await conn.rollback();
 
       return res.status(409).json({
-        mensaje:
-          "Solo una devolución en revisión puede ser aprobada",
+        mensaje: "Solo una devolución en revisión puede ser aprobada",
       });
     }
 
@@ -7807,7 +3837,7 @@ exports.aprobarDevolucion = async (req, res) => {
           id_admin_gestor = ?
         WHERE id_devolucion = ?
       `,
-      [idAdmin, id]
+      [idAdmin, id],
     );
 
     // --------------------------------------------------
@@ -7826,7 +3856,7 @@ exports.aprobarDevolucion = async (req, res) => {
         SET estado = 'cancelada'
         WHERE id_reserva = ?
       `,
-      [devolucion.id_reserva]
+      [devolucion.id_reserva],
     );
 
     await conn.commit();
@@ -7839,25 +3869,17 @@ exports.aprobarDevolucion = async (req, res) => {
     try {
       await conn.rollback();
     } catch (rollbackError) {
-      console.error(
-        "Error rollback aprobarDevolucion:",
-        rollbackError
-      );
+      console.error("Error rollback aprobarDevolucion:", rollbackError);
     }
 
-    console.error(
-      "aprobarDevolucion error:",
-      error
-    );
+    console.error("aprobarDevolucion error:", error);
 
     return res.status(500).json({
-      mensaje:
-        "Error al aprobar la devolución",
+      mensaje: "Error al aprobar la devolución",
       error: error.message,
     });
   }
 };
-
 
 // ======================================================
 // RECHAZAR DEVOLUCIÓN
@@ -7869,29 +3891,20 @@ exports.rechazarDevolucion = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const idAdmin =
-      req.user?.id_usuario ||
-      req.user?.id;
+    const idAdmin = req.user?.id_usuario || req.user?.id;
 
-    const motivo = String(
-      req.body?.motivo_rechazo || ""
-    ).trim();
+    const motivo = String(req.body?.motivo_rechazo || "").trim();
 
-    if (
-      motivo.length < 5 ||
-      motivo.length > 500
-    ) {
+    if (motivo.length < 5 || motivo.length > 500) {
       return res.status(400).json({
-        mensaje:
-          "El motivo del rechazo debe tener entre 5 y 500 caracteres",
+        mensaje: "El motivo del rechazo debe tener entre 5 y 500 caracteres",
       });
     }
 
     await conn.beginTransaction();
 
-    const [devoluciones] =
-      await conn.query(
-        `
+    const [devoluciones] = await conn.query(
+      `
           SELECT
             d.id_devolucion,
             d.id_reserva,
@@ -7907,32 +3920,24 @@ exports.rechazarDevolucion = async (req, res) => {
           LIMIT 1
           FOR UPDATE
         `,
-        [id]
-      );
+      [id],
+    );
 
-    if (
-      devoluciones.length === 0
-    ) {
+    if (devoluciones.length === 0) {
       await conn.rollback();
 
       return res.status(404).json({
-        mensaje:
-          "Solicitud de devolución no encontrada",
+        mensaje: "Solicitud de devolución no encontrada",
       });
     }
 
-    const devolucion =
-      devoluciones[0];
+    const devolucion = devoluciones[0];
 
-    if (
-      devolucion.estado !==
-      "en_revision"
-    ) {
+    if (devolucion.estado !== "en_revision") {
       await conn.rollback();
 
       return res.status(409).json({
-        mensaje:
-          "Solo una devolución en revisión puede ser rechazada",
+        mensaje: "Solo una devolución en revisión puede ser rechazada",
       });
     }
 
@@ -7949,11 +3954,7 @@ exports.rechazarDevolucion = async (req, res) => {
           id_admin_gestor = ?
         WHERE id_devolucion = ?
       `,
-      [
-        motivo,
-        idAdmin,
-        id,
-      ]
+      [motivo, idAdmin, id],
     );
 
     // --------------------------------------------------
@@ -7979,71 +3980,50 @@ exports.rechazarDevolucion = async (req, res) => {
           AND estado = 'confirmada'
           AND TIMESTAMP(fecha, hora_fin) <= NOW()
       `,
-      [devolucion.id_reserva]
+      [devolucion.id_reserva],
     );
 
     await conn.commit();
 
     return res.json({
-      mensaje:
-        "Solicitud de devolución rechazada correctamente",
+      mensaje: "Solicitud de devolución rechazada correctamente",
     });
   } catch (error) {
     try {
       await conn.rollback();
     } catch (rollbackError) {
-      console.error(
-        "Error rollback rechazarDevolucion:",
-        rollbackError
-      );
+      console.error("Error rollback rechazarDevolucion:", rollbackError);
     }
 
-    console.error(
-      "rechazarDevolucion error:",
-      error
-    );
+    console.error("rechazarDevolucion error:", error);
 
     return res.status(500).json({
-      mensaje:
-        "Error al rechazar la devolución",
+      mensaje: "Error al rechazar la devolución",
       error: error.message,
     });
   }
 };
 
-
 // ======================================================
 // MARCAR DEVOLUCIÓN COMO REALIZADA
 // ======================================================
 
-exports.marcarDevolucionRealizada = async (
-  req,
-  res
-) => {
+exports.marcarDevolucionRealizada = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const idAdmin =
-      req.user?.id_usuario ||
-      req.user?.id;
+    const idAdmin = req.user?.id_usuario || req.user?.id;
 
-    const observacion = String(
-      req.body?.observacion_realizacion ||
-      ""
-    ).trim();
+    const observacion = String(req.body?.observacion_realizacion || "").trim();
 
-    if (
-      observacion.length > 500
-    ) {
+    if (observacion.length > 500) {
       return res.status(400).json({
-        mensaje:
-          "La observación no puede superar los 500 caracteres",
+        mensaje: "La observación no puede superar los 500 caracteres",
       });
     }
 
-    const devoluciones =
-      await query(
-        `
+    const devoluciones = await query(
+      `
           SELECT
             id_devolucion,
             estado
@@ -8051,28 +4031,20 @@ exports.marcarDevolucionRealizada = async (
           WHERE id_devolucion = ?
           LIMIT 1
         `,
-        [id]
-      );
+      [id],
+    );
 
-    if (
-      devoluciones.length === 0
-    ) {
+    if (devoluciones.length === 0) {
       return res.status(404).json({
-        mensaje:
-          "Solicitud de devolución no encontrada",
+        mensaje: "Solicitud de devolución no encontrada",
       });
     }
 
-    const devolucion =
-      devoluciones[0];
+    const devolucion = devoluciones[0];
 
-    if (
-      devolucion.estado !==
-      "aprobada"
-    ) {
+    if (devolucion.estado !== "aprobada") {
       return res.status(409).json({
-        mensaje:
-          "Solo una devolución aprobada puede marcarse como realizada",
+        mensaje: "Solo una devolución aprobada puede marcarse como realizada",
       });
     }
 
@@ -8087,26 +4059,17 @@ exports.marcarDevolucionRealizada = async (
         WHERE id_devolucion = ?
           AND estado = 'aprobada'
       `,
-      [
-        observacion || null,
-        idAdmin,
-        id,
-      ]
+      [observacion || null, idAdmin, id],
     );
 
     return res.json({
-      mensaje:
-        "Devolución marcada como realizada correctamente",
+      mensaje: "Devolución marcada como realizada correctamente",
     });
   } catch (error) {
-    console.error(
-      "marcarDevolucionRealizada error:",
-      error
-    );
+    console.error("marcarDevolucionRealizada error:", error);
 
     return res.status(500).json({
-      mensaje:
-        "Error al marcar la devolución como realizada",
+      mensaje: "Error al marcar la devolución como realizada",
       error: error.message,
     });
   }
@@ -8118,10 +4081,7 @@ exports.verComprobante = async (req, res) => {
   try {
     const { filename } = req.params;
 
-    if (
-      !filename ||
-      !/^[a-f0-9]{48}\.(pdf|jpg|png)$/i.test(filename)
-    ) {
+    if (!filename || !/^[a-f0-9]{48}\.(pdf|jpg|png)$/i.test(filename)) {
       return res.status(400).json({
         mensaje: "Nombre de archivo inválido.",
       });
@@ -8151,7 +4111,7 @@ exports.verComprobante = async (req, res) => {
       "Content-Type": mime,
       "Content-Length": buffer.length,
       "Cache-Control": "private, no-store, no-cache, must-revalidate",
-      "Pragma": "no-cache",
+      Pragma: "no-cache",
       "X-Content-Type-Options": "nosniff",
       "Content-Disposition": "inline",
     });
