@@ -1,5 +1,6 @@
 const db = require("../db");
 const reportPool = require("../dbPool");
+const registrarAuditoria = require("../utils/registrarAuditoria");
 const bcrypt = require("bcryptjs");
 const validarPassword = require("../middlewares/validarPassword");
 const nodemailer = require("nodemailer");
@@ -1385,6 +1386,13 @@ exports.aprobarPago = async (req, res) => {
       [pago.id_reserva],
     );
 
+    await registrarAuditoria(req, {
+      idUsuario: req.user.id_usuario,
+      evento: "APROBAR_PAGO",
+      resultado: "EXITOSO",
+      detalle: `Pago ${pago.id_pago} aprobado. Reserva ${pago.id_reserva}`,
+    });
+
     return res.json({
       message: "Pago aprobado y reserva confirmada correctamente",
 
@@ -1413,12 +1421,11 @@ exports.aprobarPago = async (req, res) => {
 
 // ======================================================
 
+
 exports.rechazarPago = async (req, res) => {
   try {
     const { id } = req.params;
-
     const motivoRechazo = String(req.body?.motivo_rechazo || "").trim();
-
     const idAdmin = req.user.id_usuario;
 
     if (!motivoRechazo) {
@@ -1440,85 +1447,20 @@ exports.rechazarPago = async (req, res) => {
     }
 
     const pagoRows = await query(
-      `
-
-
-
-      SELECT
-
-
-
+      `SELECT
         p.*,
-
-
-
         r.id_usuario,
-
-
-
         r.id_reserva,
-
-
-
         u.nombre AS usuario_nombre,
-
-
-
         u.correo AS usuario_correo
-
-
-
-
-
-
-
       FROM pago p
-
-
-
-
-
-
-
       INNER JOIN reserva r
-
-
-
         ON r.id_reserva = p.id_reserva
-
-
-
-
-
-
-
       INNER JOIN usuario u
-
-
-
         ON u.id_usuario = r.id_usuario
-
-
-
-
-
-
-
       WHERE p.id_pago = ?
-
-
-
-
-
-
-
-      LIMIT 1
-
-
-
-      `,
-
-      [id],
+      LIMIT 1`,
+      [id]
     );
 
     if (!pagoRows.length) {
@@ -1535,301 +1477,121 @@ exports.rechazarPago = async (req, res) => {
       });
     }
 
-    await query(
-      `
-
-
-
-      UPDATE pago
-
-
-
+    const resultadoRechazo = await query(
+      `UPDATE pago
       SET estado = 'rechazado',
-
-
-
           motivo_rechazo = ?,
-
-
-
           id_admin_validador = ?
-
-
-
       WHERE id_pago = ?
-
-
-
-        AND estado = 'pendiente'
-
-
-
-      `,
-
-      [motivoRechazo, idAdmin, id],
+        AND estado = 'pendiente'`,
+      [motivoRechazo, idAdmin, id]
     );
+
+    if (!resultadoRechazo.affectedRows) {
+      return res.status(400).json({
+        message: "El pago ya no está pendiente o no pudo ser rechazado",
+      });
+    }
 
     await query(
-      `
-
-
-
-      UPDATE reserva
-
-
-
+      `UPDATE reserva
       SET estado_pago = 'rechazado',
-
-
-
           estado = 'pendiente',
-
-
-
           metodo_pago = 'comprobante'
-
-
-
-      WHERE id_reserva = ?
-
-
-
-      `,
-
-      [pago.id_reserva],
+      WHERE id_reserva = ?`,
+      [pago.id_reserva]
     );
 
+    // Registrar el rechazo en la auditoría.
+    await registrarAuditoria(req, {
+      idUsuario: idAdmin,
+      evento: "RECHAZAR_PAGO",
+      resultado: "EXITOSO",
+      detalle: `Pago ${pago.id_pago} rechazado. Reserva ${pago.id_reserva}. Motivo: ${motivoRechazo}`,
+    });
+
+    // Enviar correo de notificación al usuario.
     try {
       if (pago.usuario_correo) {
         const transporter = getMailTransporter();
 
         await transporter.sendMail({
-          from: `"Mi Cancha" <${
-            process.env.SMTP_FROM || process.env.SMTP_USER
-          }>`,
-
+          from: `"Mi Cancha" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
           to: pago.usuario_correo,
-
           subject: "Comprobante de pago rechazado - MiCancha",
-
           html: `
-
-
-
             <div style="
-
-
-
               font-family: Arial, sans-serif;
-
-
-
               max-width: 600px;
-
-
-
               margin: 0 auto;
-
-
-
               line-height: 1.6;
-
-
-
             ">
-
-
-
               <h2>Comprobante rechazado</h2>
 
-
-
-
-
-
-
               <p>
-
-
-
                 Hola ${pago.usuario_nombre || "usuario"},
-
-
-
               </p>
 
-
-
-
-
-
-
               <p>
-
-
-
                 Tu comprobante de pago correspondiente a la reserva
-
-
-
                 <strong>#${pago.id_reserva}</strong>
-
-
-
                 fue rechazado por el administrador.
-
-
-
               </p>
-
-
-
-
-
-
 
               <p>
-
-
-
                 <strong>Motivo del rechazo:</strong>
-
-
-
               </p>
-
-
-
-
-
-
 
               <div style="
-
-
-
                 background: #fef2f2;
-
-
-
                 border: 1px solid #fecaca;
-
-
-
                 border-radius: 8px;
-
-
-
                 padding: 12px;
-
-
-
                 margin: 12px 0;
-
-
-
               ">
-
-
-
                 ${motivoRechazo}
-
-
-
               </div>
 
-
-
-
-
-
-
               <p>
-
-
-
                 Ingresa nuevamente a MiCancha para revisar tu reserva
-
-
-
                 y cargar un comprobante válido.
-
-
-
               </p>
 
-
-
-
-
-
-
               <p>
-
-
-
                 Si tienes dudas, comunícate con la administración.
-
-
-
               </p>
-
-
-
-
-
-
 
               <p>
-
-
-
                 MiCancha - Cancha Sintética de Bolívar, Cauca
-
-
-
               </p>
-
-
-
             </div>
-
-
-
           `,
         });
       }
     } catch (mailError) {
       console.error(
         "Error enviando correo de rechazo de comprobante:",
-
-        mailError,
+        mailError
       );
     }
 
     return res.json({
       message: "Pago rechazado correctamente",
-
       id_pago: pago.id_pago,
-
       id_reserva: pago.id_reserva,
-
       motivo_rechazo: motivoRechazo,
     });
-  } catch (error) {
-    console.error(
-      "rechazarPago error:",
 
-      error,
-    );
+  } catch (error) {
+    console.error("rechazarPago error:", error);
 
     return res.status(500).json({
       message: "Error rechazando pago",
-
       error: error.message,
     });
   }
 };
+
 
 // ======================================================
 
@@ -2015,6 +1777,15 @@ exports.createBloqueoHorario = async (req, res) => {
       ],
     );
 
+
+    await registrarAuditoria(req, {
+      idUsuario: idAdminCreador,
+      evento: "CREAR_BLOQUEO",
+      resultado: "EXITOSO",
+      detalle: `Bloqueo ${result.insertId} creado para ${fecha}, de ${horaInicioFinal} a ${horaFinFinal}. Motivo: ${motivo || "Bloqueo administrativo"}`,
+    });
+
+
     return res.status(201).json({
       message: "Bloqueo creado correctamente",
       id_bloqueo: result.insertId,
@@ -2103,6 +1874,15 @@ exports.cancelarBloqueoHorario = async (
 
       [id],
     );
+
+    await registrarAuditoria(req, {
+      idUsuario: req.user.id_usuario,
+      evento: "CANCELAR_BLOQUEO",
+      resultado: "EXITOSO",
+      detalle: `Bloqueo ${id} cancelado por el administrador`,
+    });
+
+
 
     return res.json({
       message: "Bloqueo cancelado correctamente",
@@ -2488,6 +2268,15 @@ exports.updateUsuario = async (
       });
     }
 
+
+    await registrarAuditoria(req, {
+      idUsuario: req.user.id_usuario,
+      evento: "ACTUALIZAR_USUARIO",
+      resultado: "EXITOSO",
+      detalle: `Administrador ${req.user.id_usuario} actualizó el usuario ${id}. Campos modificados: ${updates.join(", ")}`,
+    });
+
+
     return res.json({
       message: "Usuario actualizado",
     });
@@ -2651,8 +2440,6 @@ exports.createAdministrador = async (
     const result = await query(
       `
 
-
-
       INSERT INTO usuario (
 
 
@@ -2721,6 +2508,15 @@ exports.createAdministrador = async (
 
       [nombre, correo, telefono || null, hashedPassword],
     );
+
+    await registrarAuditoria(req, {
+      idUsuario: req.user.id_usuario,
+      evento: "CREAR_ADMINISTRADOR",
+      resultado: "EXITOSO",
+      detalle: `Administrador ${req.user.id_usuario} creó el administrador con ID ${result.insertId}`,
+    });
+
+
 
     return res.status(201).json({
       message: "Administrador creado correctamente",

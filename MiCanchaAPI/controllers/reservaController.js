@@ -1,5 +1,6 @@
 const db = require("../db");
 const dbPool = require("../dbPool");
+const registrarAuditoria = require("../utils/registrarAuditoria");
 const nodemailer = require("nodemailer");
 require("dotenv").config();
 const supabase = require("../config/supabase");
@@ -351,10 +352,19 @@ exports.crearReserva = async (req, res) => {
       ]
     );
 
-    await connection.commit();
-    transaccionIniciada = false;
+    
+await connection.commit();
+transaccionIniciada = false;
 
-    return res.json({
+await registrarAuditoria(req, {
+  idUsuario: idUsuarioReserva,
+  evento: "CREAR_RESERVA",
+  resultado: "EXITOSO",
+  detalle: `Reserva ${resultadoInsert.insertId} creada para ${fechaReserva}, de ${horaInicioFinal} a ${horaFinFinal}`,
+});
+
+return res.json({
+
       mensaje: "Reserva creada correctamente",
       id_reserva: resultadoInsert.insertId,
     });
@@ -1240,11 +1250,10 @@ exports.cancelarReserva = (req, res) => {
         WHERE d.id_reserva = r.id_reserva
       )
   `;
-
-  db.query(
-    sql,
-    [idReserva, idUsuario],
-    (error, result) => {
+db.query(
+  sql,
+  [idReserva, idUsuario],
+  async (error, result) => {
       if (error) {
         console.error("Error al cancelar reserva:", error);
 
@@ -1262,6 +1271,14 @@ exports.cancelarReserva = (req, res) => {
             "una solicitud de devolución.",
         });
       }
+
+
+await registrarAuditoria(req, {
+  idUsuario,
+  evento: "CANCELAR_RESERVA",
+  resultado: "EXITOSO",
+  detalle: `Usuario ${idUsuario} canceló la reserva ${idReserva}`,
+});
 
       return res.json({
         mensaje: "Reserva cancelada correctamente",
