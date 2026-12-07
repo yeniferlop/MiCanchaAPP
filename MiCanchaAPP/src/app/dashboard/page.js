@@ -139,53 +139,53 @@ export default function DashboardPage() {
   // CARGAR RESERVAS ACTIVAS
   // ======================================================
 
- 
-const cargarReservasCancha = async () => {
-  try {
-    const token = getToken();
 
-    if (!token) {
-      window.location.href = "/login";
-      return;
-    }
+  const cargarReservasCancha = async () => {
+    try {
+      const token = getToken();
 
-    const res = await fetch(
-      `${API_URL}/api/reservas/activas/todas`,
-      {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-        cache: "no-store",
+      if (!token) {
+        window.location.href = "/login";
+        return;
       }
-    );
 
-    if (res.status === 401) {
-      window.location.href = "/login";
-      return;
-    }
+      const res = await fetch(
+        `${API_URL}/api/reservas/activas/todas`,
+        {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          cache: "no-store",
+        }
+      );
 
-    const data = await res.json();
+      if (res.status === 401) {
+        window.location.href = "/login";
+        return;
+      }
 
-    if (!res.ok) {
-      throw new Error(
-        data.mensaje || "Error al consultar disponibilidad"
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(
+          data.mensaje || "Error al consultar disponibilidad"
+        );
+      }
+
+      if (!Array.isArray(data)) {
+        throw new Error("Respuesta de disponibilidad inválida");
+      }
+
+      setReservasCancha(data);
+
+    } catch (err) {
+      console.error(
+        "Error al cargar reservas y bloqueos:",
+        err
       );
     }
-
-    if (!Array.isArray(data)) {
-      throw new Error("Respuesta de disponibilidad inválida");
-    }
-
-    setReservasCancha(data);
-
-  } catch (err) {
-    console.error(
-      "Error al cargar reservas y bloqueos:",
-      err
-    );
-  }
-};
+  };
 
 
   // ======================================================
@@ -984,21 +984,31 @@ const cargarReservasCancha = async () => {
       }
 
       try {
-        const res =
-          await fetch(
-            `${API_URL}/api/usuarios/${usuario.id_usuario}`,
-            {
-              method: "PUT",
-              headers: {
-                "Content-Type":
-                  "application/json",
-              },
-              body:
-                JSON.stringify(
-                  perfilForm
-                ),
-            }
-          );
+        const token = getToken();
+
+        if (!token) {
+          alert("Tu sesión ha expirado. Inicia sesión nuevamente.");
+          window.location.href = "/login";
+          return;
+        }
+
+        const res = await fetch(
+          `${API_URL}/api/usuarios/${usuario.id_usuario}`,
+          {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify(perfilForm),
+          }
+        );
+
+        if (res.status === 401) {
+          alert("Tu sesión ha expirado. Inicia sesión nuevamente.");
+          window.location.href = "/login";
+          return;
+        }
 
         const data =
           await res.json();
