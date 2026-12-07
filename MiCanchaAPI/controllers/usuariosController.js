@@ -1,12 +1,26 @@
 const db = require("../db");
 const bcrypt = require("bcrypt");
 const validarPassword = require("../middlewares/validarPassword");
+const registrarAuditoria = require("../utils/registrarAuditoria");
 
 const SALT_ROUNDS = 10;
 
 // Actualizar perfil
 exports.actualizarPerfil = (req, res) => {
-  const { id_usuario } = req.params;
+    const idSolicitado = Number(req.params.id_usuario);
+  const idAutenticado = Number(req.user?.id_usuario || req.user?.id);
+
+  if (
+    !Number.isSafeInteger(idAutenticado) ||
+    idAutenticado <= 0 ||
+    idSolicitado !== idAutenticado
+  ) {
+    return res.status(403).json({
+      mensaje: "No tienes permiso para modificar esta cuenta.",
+    });
+  }
+
+  const id_usuario = idAutenticado;
   const { nombre, correo, telefono } = req.body;
 
   if (!nombre || !correo || !telefono) {
@@ -41,7 +55,7 @@ exports.actualizarPerfil = (req, res) => {
       WHERE id_usuario = ?
     `;
 
-    db.query(sql, [nombre, correo, telefono, id_usuario], (error, result) => {
+    db.query(sql, [nombre, correo, telefono, id_usuario], async (error, result) => {
       if (error) {
         return res.status(500).json({
           mensaje: "Error al actualizar perfil",
@@ -55,16 +69,38 @@ exports.actualizarPerfil = (req, res) => {
         });
       }
 
+
+      await registrarAuditoria(req, {
+        idUsuario: Number(id_usuario),
+        evento: "ACTUALIZAR_PERFIL_PROPIO",
+        resultado: "EXITOSO",
+        detalle: `Usuario ${id_usuario} actualizó su perfil. Campos: nombre, correo y telefono`,
+      });
+
       return res.json({
         mensaje: "Perfil actualizado correctamente"
       });
+
     });
   });
 };
 
 // Cambiar contraseña desde perfil
 exports.cambiarPassword = (req, res) => {
-  const { id_usuario } = req.params;
+    const idSolicitado = Number(req.params.id_usuario);
+  const idAutenticado = Number(req.user?.id_usuario || req.user?.id);
+
+  if (
+    !Number.isSafeInteger(idAutenticado) ||
+    idAutenticado <= 0 ||
+    idSolicitado !== idAutenticado
+  ) {
+    return res.status(403).json({
+      mensaje: "No tienes permiso para modificar esta cuenta.",
+    });
+  }
+
+  const id_usuario = idAutenticado;
   const { actual, nueva } = req.body;
 
   if (!actual || !nueva) {
@@ -122,8 +158,7 @@ exports.cambiarPassword = (req, res) => {
         SET password = ?
         WHERE id_usuario = ?
       `;
-
-      db.query(sqlUpdate, [nuevaHash, id_usuario], (updateError) => {
+      db.query(sqlUpdate, [nuevaHash, id_usuario], async (updateError) => {
         if (updateError) {
           return res.status(500).json({
             mensaje: "Error al actualizar contraseña",
@@ -131,9 +166,18 @@ exports.cambiarPassword = (req, res) => {
           });
         }
 
+
+        await registrarAuditoria(req, {
+          idUsuario: Number(id_usuario),
+          evento: "CAMBIAR_PASSWORD",
+          resultado: "EXITOSO",
+          detalle: `Usuario ${id_usuario} cambió su contraseña`,
+        });
+
         return res.json({
           mensaje: "Contraseña actualizada correctamente"
         });
+
       });
     } catch (err) {
       return res.status(500).json({

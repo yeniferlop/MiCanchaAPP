@@ -139,24 +139,54 @@ export default function DashboardPage() {
   // CARGAR RESERVAS ACTIVAS
   // ======================================================
 
-  const cargarReservasCancha = async () => {
-    try {
-      const res = await fetch(
-        `${API_URL}/api/reservas/activas/todas`
-      );
+ 
+const cargarReservasCancha = async () => {
+  try {
+    const token = getToken();
 
-      const data = await res.json();
+    if (!token) {
+      window.location.href = "/login";
+      return;
+    }
 
-      if (res.ok) {
-        setReservasCancha(Array.isArray(data) ? data : []);
+    const res = await fetch(
+      `${API_URL}/api/reservas/activas/todas`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: "no-store",
       }
-    } catch (err) {
-      console.error(
-        "Error al cargar reservas de la cancha",
-        err
+    );
+
+    if (res.status === 401) {
+      window.location.href = "/login";
+      return;
+    }
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(
+        data.mensaje || "Error al consultar disponibilidad"
       );
     }
-  };
+
+    if (!Array.isArray(data)) {
+      throw new Error("Respuesta de disponibilidad inválida");
+    }
+
+    setReservasCancha(data);
+
+  } catch (err) {
+    console.error(
+      "Error al cargar reservas y bloqueos:",
+      err
+    );
+  }
+};
+
 
   // ======================================================
   // FUNCIONES DE FECHA Y HORA
